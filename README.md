@@ -8,6 +8,9 @@ Roboten är gjord för Hevar / Lejon. Den är öppen, enkel att förstå och **p
 
 **Kör den från bara iPhone?** Läs den här guiden: [GUIDE_IPHONE.md](GUIDE_IPHONE.md).
 
+**Ingen VPS och 0 kr?** Öppna den gratis iPhone-appen [Lejon Trader](https://hevjaza.github.io/lejon-mt5/) – den följer samma strategi live för guld, Bitcoin och Ethereum och ger insteg, Stop Loss och Take Profit som du själv lägger in i MetaTrader 5-appen. Guldpriset visas via PAXG/USD (en token som följer guld) och kan skilja sig något från din XAUUSD hos Fusion; kolla alltid kursen i MT5.
+
+
 ---
 
 ## Vad roboten gör (i korta ord)
@@ -54,6 +57,7 @@ Din mäklare kan kalla symbolerna olika saker: `XAUUSD`, `GOLD`, `XAUUSDm`, `BTC
 - [MQL5/Experts/LejonTrader/LejonTraderEA.mq5](MQL5/Experts/LejonTrader/LejonTraderEA.mq5) – själva roboten
 - [Presets/](Presets/) – färdiga inställningar för guld, Bitcoin och Ethereum
 - [GUIDE_IPHONE.md](GUIDE_IPHONE.md) – steg för steg, om du bara har iPhone
+- [Lejon Trader (webbapp)](https://hevjaza.github.io/lejon-mt5/) – gratis live-signaler i mobilen, ingen VPS
 
 ## Kort start (om du har Windows framför dig)
 

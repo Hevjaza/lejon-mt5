@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Lejon Trader</title>
+<meta name="description" content="Live-signaler för guld, Bitcoin och Ethereum enligt LejonTrader-strategin. Gratis iPhone-app, ingen VPS. Ingen vinstgaranti – testa på demokonto först.">
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#0b0f18">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Lejon Trader">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="stylesheet" href="style.css?v=1">
+</head>
+<body>
+<header class="top">
+  <div class="brand">
+    <img src="icon-192.png" alt="" class="logo">
+    <div>
+      <h1>Lejon Trader</h1>
+      <div class="upd" id="upd">Hämtar livekurser…</div>
+    </div>
+  </div>
+  <div class="tools">
+    <button class="refresh" id="refresh" type="button" aria-label="Uppdatera">↻</button>
+  </div>
+</header>
+
+<main id="app">
+  <section class="view on" id="view-signaler" data-view="signaler">
+    <div class="loading" id="boot">Hämtar guld, Bitcoin och Ethereum…</div>
+    <div id="signals" hidden></div>
+  </section>
+
+  <section class="view" id="view-kalkylator" data-view="kalkylator" hidden>
+    <h2>Lot-kalkylator</h2>
+    <p class="lead">Räknar ut lot-storlek till din MT5-app, med samma risk som roboten (0,5 % som standard).</p>
+
+    <div class="card">
+      <div class="field">
+        <label for="bal">Konto-saldo</label>
+        <div class="seg" id="ccy" role="group" aria-label="Valuta">
+          <button type="button" data-ccy="EUR" class="on">EUR</button>
+          <button type="button" data-ccy="USD">USD</button>
+        </div>
+        <input id="bal" type="text" inputmode="decimal" placeholder="t.ex. 1000" autocomplete="off">
+      </div>
+
+      <div class="field">
+        <label for="risk">Risk per affär: <b id="riskLbl">0,5 %</b></label>
+        <input id="risk" type="range" min="0.25" max="2" step="0.25" value="0.5">
+        <div class="rscale"><span>0,25 %</span><span>2,0 %</span></div>
+      </div>
+
+      <div class="field">
+        <label for="sym">Symbol</label>
+        <div class="seg" id="symSeg" role="group" aria-label="Symbol">
+          <button type="button" data-sym="xau" class="on">XAUUSD</button>
+          <button type="button" data-sym="btc">BTCUSD</button>
+          <button type="button" data-sym="eth">ETHUSD</button>
+        </div>
+      </div>
+
+      <div class="field">
+        <label for="sldist">SL-avstånd (priset, auto från 1,5 × ATR)</label>
+        <input id="sldist" type="text" inputmode="decimal" placeholder="Hämtas från live-ATR" autocomplete="off">
+        <div class="muted small" id="slHint">Redigera fritt om du vill använda ett eget stopp.</div>
+      </div>
+
+      <div id="calcOut" class="calc-out"></div>
+    </div>
+
+    <p class="muted small footn">Kontraktstorlekarna är typiska hos Fusion Markets (guld 100 oz/lot, BTC och ETH 1 enhet/lot). Kontrollera <i>Specifikation</i> i din MT5-app om lotten ser orimlig ut. Lot-värdet är avrundat till mäklarens vanliga steg.</p>
+  </section>
+
+  <section class="view" id="view-guide" data-view="guide" hidden>
+    <h2>Guide &amp; bot</h2>
+    <p class="lead">Så använder du signalerna i MetaTrader 5 på iPhone – och så tar du fram roboten den dagen du har en dator eller VPS.</p>
+
+    <div class="card">
+      <h3>Checklista innan du handlar</h3>
+      <ol class="rules" id="checklist">
+        <li><b>Demokonto först.</b> Öppna MetaTrader 5-appen och se till att du är inne på ett demokonto hos Fusion (låtsaspengar) i minst 2–4 veckor.</li>
+        <li><b>Kolla kursen i MT5.</b> Appens guldpris kommer från PAXG/USD (en token som följer guld) och kan skilja sig några dollar från din <i>XAUUSD</i> hos Fusion. Kopiera aldrig rakt av – jämför alltid insteg, SL och TP med kursen i MT5.</li>
+        <li><b>Räkna lotten.</b> Använd kalkylatorn (0,5 % risk som standard). Sätt <b>alltid Stop Loss</b> och Take Profit när du lägger affären manuellt.</li>
+        <li><b>Stanna vid 2 %.</b> Om du tappat 2 % av kontot sedan i morse: inga nya affärer förrän nästa dag. Handla aldrig med pengar du inte har råd att förlora.</li>
+      </ol>
+    </div>
+
+    <div class="warn">
+      <b>Ingen vinstgaranti.</b> Det här är inte finansiell rådgivning. CFD:er och hävstång innebär hög risk att förlora pengar, ibland snabbt. En stor andel av privatpersoner förlorar pengar när de handlar CFD:er. Tidigare resultat är ingen garanti. 18+.
+    </div>
+
+    <div class="card">
+      <h3>Lägg till på hemskärmen</h3>
+      <p class="muted" style="margin:6px 0 0">I Safari på iPhone: tryck <b>Dela</b> och välj <b>Lägg till på hemskärmen</b>. Då öppnas Lejon Trader som en vanlig app, helt gratis och utan VPS.</p>
+    </div>
+
+    <div class="card">
+      <h3>När du har en dator eller VPS</h3>
+      <p class="muted" style="margin:6px 0 10px">Samma strategi finns som MT5-robot. Den kan inte köras i iPhone-appen, utan bara i MT5 för Windows. Filer och steg-för-steg-guide:</p>
+      <div class="links2">
+        <a class="lbtn gold" href="https://github.com/Hevjaza/lejon-mt5/blob/main/MQL5/Experts/LejonTrader/LejonTraderEA.mq5">LejonTraderEA.mq5</a>
+        <a class="lbtn" href="https://github.com/Hevjaza/lejon-mt5/blob/main/Presets/LejonTrader_XAUUSD_M15.set">Guld .set</a>
+        <a class="lbtn" href="https://github.com/Hevjaza/lejon-mt5/blob/main/Presets/LejonTrader_BTCUSD_M15.set">Bitcoin .set</a>
+        <a class="lbtn" href="https://github.com/Hevjaza/lejon-mt5/blob/main/Presets/LejonTrader_ETHUSD_M15.set">Ethereum .set</a>
+        <a class="lbtn" href="https://github.com/Hevjaza/lejon-mt5/blob/main/GUIDE_IPHONE.md">iPhone-guide (VPS)</a>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="rg">Endast information, ingen finansiell rådgivning. Inga garantier. CFD och hävstång innebär hög risk. Testa på demokonto först. 18+.</footer>
+
+<nav class="tabbar" id="tabbar">
+  <button type="button" data-v="signaler" class="on"><span>📡</span>Signaler</button>
+  <button type="button" data-v="kalkylator"><span>🧮</span>Kalkylator</button>
+  <button type="button" data-v="guide"><span>🛡️</span>Guide &amp; Bot</button>
+</nav>
+
+<div class="toast" id="toast" role="status"></div>
+<script src="app.js?v=1"></script>
+</body>
+</html>
