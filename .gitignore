@@ -1,0 +1,9 @@
+# Kompilerade robotfiler och skräp från MetaEditor
+*.ex5
+*.ex4
+*.log
+*.dat
+*.pch
+*.pdb
+.DS_Store
+Thumbs.db

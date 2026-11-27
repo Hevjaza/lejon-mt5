@@ -1,0 +1,42 @@
+; LejonTrader – Bitcoin (BTCUSD) M15 – dygnet runt
+; Standard MT5 .set-fil (key=value). Ladda via fliken Indata när du fäster roboten.
+; InpTrendTF=16385 betyder H1, InpEntryTF=15 betyder M15.
+; Testa alltid på demokonto först. Ingen vinstgaranti.
+
+InpMagicNumber=260102
+InpDemoOnly=true
+InpSendPush=true
+InpSlippagePoints=100
+InpMaxOpenPositions=1
+InpAllowLongs=true
+InpAllowShorts=true
+InpRiskPercent=0.5
+InpDailyMaxLossPct=2.0
+InpMaxSpreadPoints=2000
+InpMaxTradesPerDay=8
+InpSlAtrMult=1.5
+InpTpAtrMult=2.5
+InpUseBreakEven=true
+InpBreakEvenR=1.0
+InpBreakEvenBufferPts=50
+InpUseTrailing=true
+InpTrailAtrMult=1.5
+InpTrailStartR=1.0
+InpTrendTF=16385
+InpTrendFastPeriod=50
+InpTrendSlowPeriod=200
+InpEntryTF=15
+InpEntryFastPeriod=20
+InpEntrySlowPeriod=50
+InpRsiPeriod=14
+InpRsiLongLevel=40.0
+InpRsiShortLevel=60.0
+InpRsiLookback=5
+InpAtrPeriod=14
+InpMinAtrPricePct=0.04
+InpMinAtrPoints=0
+InpUseSessionFilter=false
+InpSessionStartHour=8
+InpSessionStartMinute=0
+InpSessionEndHour=20
+InpSessionEndMinute=0
