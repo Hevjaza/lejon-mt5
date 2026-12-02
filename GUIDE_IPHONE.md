@@ -50,7 +50,7 @@ Tips: jobba gärna med iPhone i liggande läge, och zooma in när du ska klicka 
 
 När det här är klart kan du låta MT5 vara igång på VPS:en dygnet runt. Du behöver bara öppna Windows App när du vill ändra något. Till vardags räcker iPhone-appen + notiserna.
 
-**Senare, om du vill:** inne i MT5 finns ibland också en färdig “VPS” från MetaQuotes (högerklicka i Navigator på ditt konto och leta efter Hosting / VPS). Det kan vara smidigt när allt redan fungerar. Börja ändå med stegen ovan – du måste ha Windows-MT5 en gång för att lägga in och kompilera roboten.
+**Billigare alternativ:** MetaQuotes egen VPS inne i MT5 kostar 13 USD i månaden (10,83 USD vid längre period, kollat 2 dec 2026). Den kräver att du har en dator med MT5 **en gång** för att flytta över roboten. Steg för steg finns i [README.md](README.md#steg-för-steg-kör-roboten-dygnet-runt-med-metaquotes-vps). Den här guiden är för dig som inte har någon dator alls.
 
 ---
 

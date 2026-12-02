@@ -21,6 +21,8 @@
   const RSI_LOOKBACK = 5;
   const ATR_PERIOD = 14;
   const MIN_ATR_PCT = 0.04; // % of price, same as EA
+  const MAX_ATR_RATIO = 2.5; // EA 1.10: ingen affär om ATR > 2,5 × snitt-ATR
+  const ATR_AVG = 100;       // EA 1.10: snitt-ATR över 100 ljus
   const NEED_H1 = 205; // EA: EMA 200 + 5
   const NEED_M15 = 55;
   const CHART_BARS = 45;
@@ -403,6 +405,14 @@
     let trendDir = 0;
     if (ema50h > ema200h) trendDir = 1;
     else if (ema50h < ema200h) trendDir = -1;
+    // EA 1.10: snabba trendlinjen ska luta åt samma håll, och priset ska ligga på rätt sida om EMA 200
+    const ema50hPrev = h1ema50[iH - 1];
+    if (Number.isFinite(ema50hPrev)) {
+      if (trendDir > 0 && !(ema50h > ema50hPrev)) trendDir = 0;
+      if (trendDir < 0 && !(ema50h < ema50hPrev)) trendDir = 0;
+    }
+    if (trendDir > 0 && close1 <= ema200h) trendDir = 0;
+    if (trendDir < 0 && close1 >= ema200h) trendDir = 0;
 
     const entryLongAlign = ema20m > ema50m;
     const entryShortAlign = ema20m < ema50m;
@@ -417,7 +427,11 @@
     const rsiShortOk = dippedShort && rsi1 <= RSI_SHORT;
 
     const atrPct = (atr1 / close1) * 100;
-    const atrOk = atr1 > 0 && atrPct >= MIN_ATR_PCT;
+    let atrSum = 0, atrN = 0;
+    for (let k = 1; k <= ATR_AVG; k++) { const v = m15atr[iM - k]; if (Number.isFinite(v)) { atrSum += v; atrN++; } }
+    const atrRatio = atrN >= 20 ? atr1 / (atrSum / atrN) : null;
+    const atrWild = atrRatio != null && atrRatio > MAX_ATR_RATIO;
+    const atrOk = atr1 > 0 && atrPct >= MIN_ATR_PCT && !atrWild;
 
     const sessionOk = inst.useSession ? inGoldSession() : true;
     const sessionNow = nowParts(SERVER_TZ);
@@ -447,7 +461,7 @@
     pills.push({
       key: "h1",
       state: trendDir !== 0 ? "on" : "off",
-      title: trendDir > 0 ? "H1-trend upp" : trendDir < 0 ? "H1-trend ner" : "H1-trend sidledes",
+      title: trendDir > 0 ? "H1-trend upp" : trendDir < 0 ? "H1-trend ner" : "H1-trend oklar (sidledes eller utan lutning)",
       detail: `EMA 50 ${fmt(ema50h, inst.decimals)} ${trendDir > 0 ? "över" : trendDir < 0 ? "under" : "≈"} EMA 200 ${fmt(ema200h, inst.decimals)}`
     });
     const m15ok = (trendDir > 0 && entryLongAlign) || (trendDir < 0 && entryShortAlign);
@@ -482,8 +496,9 @@
     pills.push({
       key: "atr",
       state: atrOk ? "on" : "bad",
-      title: atrOk ? "Volatilitet räcker" : "För låg volatilitet",
-      detail: `ATR ${fmt(atr1, inst.decimals)} (${fmt(atrPct, 3)} % av priset), minst ${fmt(MIN_ATR_PCT, 2)} %`
+      title: atrOk ? "Volatilitet lagom" : (atrWild ? "För vild marknad" : "För låg volatilitet"),
+      detail: `ATR ${fmt(atr1, inst.decimals)} (${fmt(atrPct, 3)} % av priset), minst ${fmt(MIN_ATR_PCT, 2)} %` +
+        (atrRatio != null ? ` · ${fmt(atrRatio, 1)} × snittet (max ${fmt(MAX_ATR_RATIO, 1)})` : "")
     });
     if (inst.useSession) {
       const hh = String(sessionNow.hour).padStart(2, "0");

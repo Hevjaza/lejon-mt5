@@ -1,6 +1,7 @@
 ; LejonTrader – Guld (XAUUSD) M15 – London/New York-timmar
 ; Standard MT5 .set-fil (key=value). Ladda via fliken Indata när du fäster roboten.
 ; InpTrendTF=16385 betyder H1, InpEntryTF=15 betyder M15.
+; Version 1.10: nyhetsfilter, trendlutning, max ATR, förluster i rad, fredagsstopp.
 ; Testa alltid på demokonto först. Ingen vinstgaranti.
 
 InpMagicNumber=260101
@@ -22,6 +23,9 @@ InpBreakEvenBufferPts=10
 InpUseTrailing=true
 InpTrailAtrMult=1.5
 InpTrailStartR=1.0
+InpCloseOnDailyLimit=true
+InpMaxLossesInRow=3
+InpCooldownBars=2
 InpTrendTF=16385
 InpTrendFastPeriod=50
 InpTrendSlowPeriod=200
@@ -35,8 +39,19 @@ InpRsiLookback=5
 InpAtrPeriod=14
 InpMinAtrPricePct=0.04
 InpMinAtrPoints=0
+InpRequireTrendSlope=true
+InpRequirePriceSide=true
+InpMaxAtrRatio=2.5
+InpAtrAvgPeriod=100
 InpUseSessionFilter=true
 InpSessionStartHour=8
 InpSessionStartMinute=0
 InpSessionEndHour=20
 InpSessionEndMinute=0
+InpFridayStopHour=20
+InpUseNewsFilter=true
+InpNewsCurrencies=USD
+InpNewsMinutesBefore=30
+InpNewsMinutesAfter=30
+InpNewsHighOnly=true
+InpNewsBlockIfNoData=true

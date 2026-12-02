@@ -16,13 +16,22 @@
 //|  daglig förlustgräns, spread-filter, sessionsfilter, max en      |
 //|  position per symbol. Ingen martingale, inget grid.              |
 //|                                                                  |
+//|  Nytt i 1.10 (noggrannare):                                      |
+//|   - Nyhetsfilter via MT5:s inbyggda ekonomiska kalender          |
+//|   - Trendens lutning + pris på rätt sida om EMA 200 (H1)         |
+//|   - Stoppar vid för vild marknad (ATR mot sitt snitt)            |
+//|   - Max förluster i rad per dag, paus efter stängd affär         |
+//|   - Risk räknas på det lägsta av saldo och kapital               |
+//|   - Stänger robotens affärer om dagsgränsen nås (valfritt)       |
+//|   - Ingen ny affär fredag kväll (före helgen)                    |
+//|                                                                  |
 //|  Inte finansiell rådgivning. Ingen vinstgaranti.                 |
 //|  Testa alltid på demokonto först. CFD och hävstång innebär       |
 //|  hög risk att förlora pengar.                                    |
 //+------------------------------------------------------------------+
 #property copyright   "Lejon / Hevar (Hevjaza)"
 #property link        "https://github.com/Hevjaza/lejon-mt5"
-#property version     "1.00"
+#property version     "1.10"
 #property description "LejonTrader: trend + pullback + ATR. Ingen vinstgaranti. Testa på demokonto först."
 
 #include <Trade\Trade.mqh>
@@ -54,6 +63,9 @@ input int    InpBreakEvenBufferPts = 10;     // Liten buffert i punkter ovanför
 input bool   InpUseTrailing        = true;   // Använd ATR-trailingstopp
 input double InpTrailAtrMult       = 1.5;    // Trailingstopp = X × ATR bakom priset
 input double InpTrailStartR        = 1.0;    // Börja traila efter så många R
+input bool   InpCloseOnDailyLimit  = true;   // Stäng robotens affärer när dagsgränsen nås
+input int    InpMaxLossesInRow     = 3;      // Max förluster i rad per dag, sedan paus (0 = av)
+input int    InpCooldownBars       = 2;      // Vänta så många ljus efter en stängd affär (0 = av)
 
 //--- ===================== STRATEGI =====================
 input group "=== Strategi ==="
@@ -70,6 +82,10 @@ input int    InpRsiLookback        = 5;          // Hur många ljus bakåt RSI f
 input int    InpAtrPeriod          = 14;         // ATR-period
 input double InpMinAtrPricePct     = 0.04;       // Minsta ATR i % av priset (0 = av)
 input int    InpMinAtrPoints       = 0;          // Minsta ATR i punkter (0 = av)
+input bool   InpRequireTrendSlope  = true;       // Trend-EMA snabb måste luta åt affärens håll
+input bool   InpRequirePriceSide   = true;       // Priset måste ligga på rätt sida om trend-EMA långsam
+input double InpMaxAtrRatio        = 2.5;        // Handla inte om ATR > X × snitt-ATR (0 = av)
+input int    InpAtrAvgPeriod       = 100;        // Antal ljus för snitt-ATR
 
 //--- ===================== SESSION =====================
 input group "=== Handelstider (serverns klocka) ==="
@@ -78,6 +94,16 @@ input int    InpSessionStartHour   = 8;      // Start timme (0-23)
 input int    InpSessionStartMinute = 0;      // Start minut (0-59)
 input int    InpSessionEndHour     = 20;     // Slut timme (0-23)
 input int    InpSessionEndMinute   = 0;      // Slut minut (0-59)
+input int    InpFridayStopHour     = 20;     // Inga nya affärer fredag från denna timme (-1 = av)
+
+//--- ===================== NYHETER =====================
+input group "=== Nyhetsfilter (MT5:s ekonomiska kalender) ==="
+input bool   InpUseNewsFilter      = true;   // Pausa runt viktiga nyheter
+input string InpNewsCurrencies     = "USD";  // Valutor att bevaka, kommaseparerat (t.ex. USD,EUR)
+input int    InpNewsMinutesBefore  = 30;     // Minuter före nyheten utan nya affärer
+input int    InpNewsMinutesAfter   = 30;     // Minuter efter nyheten utan nya affärer
+input bool   InpNewsHighOnly       = true;   // Bara hög viktighet (av = även medel)
+input bool   InpNewsBlockIfNoData  = true;   // Pausa om kalendern inte svarar (säkrast)
 
 //--- objekt från standardbiblioteket
 CTrade        m_trade;
@@ -102,6 +128,12 @@ bool     g_dailyAlertSent  = false;
 bool     g_demoBlocked     = false;
 bool     g_waitNextBar     = true;   // vänta på nästa stängda ljus efter start
 string   g_statusReason    = "";
+datetime g_lastCloseTime   = 0;      // senaste stängda affär (för paus efter affär)
+bool     g_newsBlocked     = false;
+bool     g_newsError       = false;
+string   g_newsText        = "";
+datetime g_newsNextCheck   = 0;
+ulong    g_lastCommentMs   = 0;
 
 // Ursprungligt R per position (fungerar även i Strategy Tester)
 ulong    g_riskTickets[];
@@ -112,6 +144,9 @@ double   g_riskPercent     = 0.5;
 double   g_dailyMaxLossPct = 2.0;
 
 const string EA_NAME = "LejonTrader";
+
+//--- framåtdeklaration (används innan funktionen är skriven)
+void CloseAllOurPositions(const string why);
 
 //+------------------------------------------------------------------+
 //| Hjälp: svensk siffra med kommatecken                              |
@@ -301,6 +336,23 @@ int OnInit()
       Print(EA_NAME, ": Fel klockslag i tidsfiltret.");
       return(INIT_PARAMETERS_INCORRECT);
    }
+   if(InpMaxAtrRatio < 0.0 || InpAtrAvgPeriod < 10)
+   {
+      Print(EA_NAME, ": Max ATR-kvot måste vara >= 0 och snitt-ATR minst 10 ljus.");
+      return(INIT_PARAMETERS_INCORRECT);
+   }
+   if(InpFridayStopHour < -1 || InpFridayStopHour > 23)
+   {
+      Print(EA_NAME, ": Fredagsstopp måste vara -1 (av) eller 0-23.");
+      return(INIT_PARAMETERS_INCORRECT);
+   }
+   if(InpNewsMinutesBefore < 0 || InpNewsMinutesAfter < 0)
+   {
+      Print(EA_NAME, ": Nyhetsminuter får inte vara negativa.");
+      return(INIT_PARAMETERS_INCORRECT);
+   }
+   if(InpTpAtrMult < InpSlAtrMult)
+      Print(EA_NAME, ": Varning – vinstmålet är mindre än stoppet (sämre än 1:1).");
    if(InpRsiLongLevel <= 0.0 || InpRsiLongLevel >= 100.0 ||
       InpRsiShortLevel <= 0.0 || InpRsiShortLevel >= 100.0)
    {
@@ -337,6 +389,8 @@ int OnInit()
    m_trade.SetAsyncMode(false);
 
    UpdateDayState();
+   g_newsNextCheck = 0;
+   RefreshNewsState();
    g_waitNextBar = true;
    g_lastBarTime = iTime(_Symbol, InpEntryTF, 0);
 
@@ -435,6 +489,8 @@ bool DailyLossLimitReached()
       g_dailyLimitHit = true;
       PrintFormat("%s: Daglig förlustgräns nådd (%.2f %%). Inga nya affärer förrän nästa serverdag.",
                   EA_NAME, lossPct);
+      if(InpCloseOnDailyLimit)
+         CloseAllOurPositions("daglig förlustgräns");
       if(!g_dailyAlertSent)
       {
          Notify("Daglig förlustgräns nådd (" + SvNum(lossPct, 2) + " %). Inga nya affärer idag.");
@@ -500,6 +556,154 @@ bool InSession()
       return (now >= start && now < endt);
    // passerar midnatt, t.ex. 22:00–06:00
    return (now >= start || now < endt);
+}
+
+//+------------------------------------------------------------------+
+//| Fredag kväll? Inga nya affärer strax före helgen                  |
+//+------------------------------------------------------------------+
+bool FridayCutoff()
+{
+   if(InpFridayStopHour < 0)
+      return false;
+   MqlDateTime t;
+   TimeToStruct(TimeCurrent(), t);
+   return (t.day_of_week == 5 && t.hour >= InpFridayStopHour);
+}
+
+//+------------------------------------------------------------------+
+//| Nyhetsfilter: kolla MT5-kalendern högst en gång per minut         |
+//| (kalendern använder serverns tid, TimeTradeServer)                |
+//+------------------------------------------------------------------+
+void RefreshNewsState()
+{
+   if(!InpUseNewsFilter)
+   {
+      g_newsBlocked = false;
+      g_newsError   = false;
+      g_newsText    = "Av";
+      return;
+   }
+   if((bool)MQLInfoInteger(MQL_TESTER) || (bool)MQLInfoInteger(MQL_OPTIMIZATION))
+   {
+      // Kalendern finns inte i Strategy Tester (fel 4014)
+      g_newsBlocked = false;
+      g_newsError   = false;
+      g_newsText    = "Av i testläge";
+      return;
+   }
+
+   const datetime now = TimeTradeServer();
+   if(now < g_newsNextCheck)
+      return;
+   g_newsNextCheck = now + 60;
+
+   g_newsBlocked = false;
+   g_newsError   = false;
+   g_newsText    = "Inga viktiga nyheter nu";
+
+   const datetime tFrom = now - InpNewsMinutesAfter * 60;
+   const datetime tTo   = now + InpNewsMinutesBefore * 60;
+
+   string parts[];
+   const int n = StringSplit(InpNewsCurrencies, ',', parts);
+   for(int k = 0; k < n; k++)
+   {
+      string cur = parts[k];
+      StringTrimLeft(cur);
+      StringTrimRight(cur);
+      StringToUpper(cur);
+      if(StringLen(cur) == 0)
+         continue;
+
+      MqlCalendarValue values[];
+      ResetLastError();
+      const int cnt = CalendarValueHistory(values, tFrom, tTo, "", cur);
+      const int err = GetLastError();
+      if(cnt < 0 || (cnt == 0 && err == 5401))   // 5401 = kalendern svarar inte i tid
+      {
+         g_newsError = true;
+         continue;
+      }
+
+      for(int i = 0; i < cnt; i++)
+      {
+         MqlCalendarEvent ev;
+         if(!CalendarEventById(values[i].event_id, ev))
+            continue;
+         bool important = (ev.importance == CALENDAR_IMPORTANCE_HIGH);
+         if(!InpNewsHighOnly && ev.importance == CALENDAR_IMPORTANCE_MODERATE)
+            important = true;
+         if(!important)
+            continue;
+
+         g_newsBlocked = true;
+         g_newsText    = cur + " " + ev.name + " kl " + TimeToString(values[i].time, TIME_MINUTES);
+         return;
+      }
+   }
+
+   if(g_newsError)
+      g_newsText = "Kalendern svarar inte";
+}
+
+//+------------------------------------------------------------------+
+//| Stäng alla affärer som den här roboten äger på symbolen           |
+//+------------------------------------------------------------------+
+void CloseAllOurPositions(const string why)
+{
+   for(int i = PositionsTotal() - 1; i >= 0; i--)
+   {
+      if(!m_position.SelectByIndex(i))
+         continue;
+      if(m_position.Symbol() != _Symbol || m_position.Magic() != InpMagicNumber)
+         continue;
+      const ulong ticket = m_position.Ticket();
+      if(m_trade.PositionClose(ticket))
+         PrintFormat("%s: stängde ticket %I64u (%s)", EA_NAME, ticket, why);
+      else
+         PrintFormat("%s: kunde inte stänga ticket %I64u. Kod %u (%s)",
+                     EA_NAME, ticket, m_trade.ResultRetcode(), m_trade.ResultRetcodeDescription());
+   }
+}
+
+//+------------------------------------------------------------------+
+//| Antal förluster i rad idag (robotens egna stängda affärer)        |
+//+------------------------------------------------------------------+
+int CountLossesInRowToday()
+{
+   MqlDateTime t;
+   TimeToStruct(TimeCurrent(), t);
+   t.hour = 0;
+   t.min  = 0;
+   t.sec  = 0;
+   datetime dayStart = StructToTime(t);
+   if(!HistorySelect(dayStart, TimeCurrent() + 60))
+      return 0;
+
+   int streak = 0;
+   const int total = HistoryDealsTotal();
+   for(int i = 0; i < total; i++)
+   {
+      ulong ticket = HistoryDealGetTicket(i);
+      if(ticket == 0)
+         continue;
+      if(HistoryDealGetString(ticket, DEAL_SYMBOL) != _Symbol)
+         continue;
+      if(HistoryDealGetInteger(ticket, DEAL_MAGIC) != InpMagicNumber)
+         continue;
+      const long entry = HistoryDealGetInteger(ticket, DEAL_ENTRY);
+      if(entry != DEAL_ENTRY_OUT && entry != DEAL_ENTRY_OUT_BY && entry != DEAL_ENTRY_INOUT)
+         continue;
+      const double result = HistoryDealGetDouble(ticket, DEAL_PROFIT)
+                          + HistoryDealGetDouble(ticket, DEAL_SWAP)
+                          + HistoryDealGetDouble(ticket, DEAL_COMMISSION)
+                          + HistoryDealGetDouble(ticket, DEAL_FEE);
+      if(result < 0.0)
+         streak++;
+      else
+         streak = 0;
+   }
+   return streak;
 }
 
 //+------------------------------------------------------------------+
@@ -597,9 +801,31 @@ bool CanOpenNewTrade(string &reason)
       reason = "Pausad – utanför handelstid";
       return false;
    }
+   if(FridayCutoff())
+   {
+      reason = "Pausad – fredag kväll, ingen ny affär före helgen";
+      return false;
+   }
+   RefreshNewsState();
+   if(g_newsBlocked)
+   {
+      reason = "Pausad – nyheter: " + g_newsText;
+      return false;
+   }
+   if(InpUseNewsFilter && g_newsError && InpNewsBlockIfNoData)
+   {
+      reason = "Pausad – nyhetskalendern svarar inte (säkerhetsläge)";
+      return false;
+   }
    if(!SpreadOK())
    {
       reason = "Pausad – spreaden är för stor (" + IntegerToString(SpreadPoints()) + " punkter)";
+      return false;
+   }
+   if(InpCooldownBars > 0 && g_lastCloseTime > 0 &&
+      (long)(TimeCurrent() - g_lastCloseTime) < (long)InpCooldownBars * PeriodSeconds(InpEntryTF))
+   {
+      reason = "Pausad – kort vila efter senaste affären";
       return false;
    }
    if(CountOurPositions() >= InpMaxOpenPositions)
@@ -613,6 +839,12 @@ bool CanOpenNewTrade(string &reason)
       return false;
    }
 
+   if(InpMaxLossesInRow > 0 && CountLossesInRowToday() >= InpMaxLossesInRow)
+   {
+      reason = "Pausad – " + IntegerToString(InpMaxLossesInRow) + " förluster i rad idag";
+      return false;
+   }
+
    reason = "Aktiv – väntar på läge";
    return true;
 }
@@ -622,7 +854,8 @@ bool CanOpenNewTrade(string &reason)
 //+------------------------------------------------------------------+
 double CalcLots(const ENUM_ORDER_TYPE type, const double entry, const double sl)
 {
-   double equity    = m_account.Equity();
+   // Risk på det lägsta av saldo och kapital (försiktigast)
+   double equity    = MathMin(m_account.Balance(), m_account.Equity());
    double riskMoney = equity * g_riskPercent / 100.0;
    double slDist    = MathAbs(entry - sl);
    if(slDist <= 0.0 || riskMoney <= 0.0 || equity <= 0.0)
@@ -999,6 +1232,15 @@ bool ReadSignals(int &trendDir, bool &entryLongAlign, bool &entryShortAlign,
    else if(trendFast[1] < trendSlow[1])
       trendDir = -1;
 
+   // Noggrannare trend: snabba EMA ska luta åt samma håll ...
+   if(InpRequireTrendSlope)
+   {
+      if(trendDir > 0 && !(trendFast[1] > trendFast[2]))
+         trendDir = 0;
+      if(trendDir < 0 && !(trendFast[1] < trendFast[2]))
+         trendDir = 0;
+   }
+
    entryLongAlign  = (entryFast[1] > entrySlow[1]);
    entryShortAlign = (entryFast[1] < entrySlow[1]);
 
@@ -1026,6 +1268,35 @@ bool ReadSignals(int &trendDir, bool &entryLongAlign, bool &entryShortAlign,
    {
       why = "Kunde inte läsa stängningspris";
       return false;
+   }
+
+   // ... och priset ska ligga på rätt sida om den långsamma trend-EMA:n
+   if(InpRequirePriceSide)
+   {
+      if(trendDir > 0 && close1 <= trendSlow[1])
+         trendDir = 0;
+      if(trendDir < 0 && close1 >= trendSlow[1])
+         trendDir = 0;
+   }
+
+   // För vild marknad? Jämför ATR med sitt eget snitt
+   if(InpMaxAtrRatio > 0.0 && BarsCalculated(g_hAtr) >= InpAtrAvgPeriod + 3)
+   {
+      double atrHist[];
+      ArraySetAsSeries(atrHist, true);
+      const int need = InpAtrAvgPeriod + 2;
+      if(CopyBuffer(g_hAtr, 0, 0, need, atrHist) == need)
+      {
+         double sum = 0.0;
+         for(int j = 2; j < need; j++)
+            sum += atrHist[j];
+         const double avgAtr = sum / (double)(need - 2);
+         if(avgAtr > 0.0 && atr > InpMaxAtrRatio * avgAtr)
+         {
+            why = "För vild marknad (ATR " + SvNum(atr / avgAtr, 1) + " × snittet)";
+            return false;
+         }
+      }
    }
 
    if(InpMinAtrPricePct > 0.0)
@@ -1216,6 +1487,12 @@ string TrendText(const int trendDir)
 //+------------------------------------------------------------------+
 void UpdateChartComment()
 {
+   // Rita om högst en gång per sekund (sparar kraft på VPS)
+   const ulong nowMs = GetTickCount64();
+   if(g_lastCommentMs > 0 && nowMs - g_lastCommentMs < 1000)
+      return;
+   g_lastCommentMs = nowMs;
+
    int    trendDir = 0;
    bool   entryLongAlign = false, entryShortAlign = false;
    bool   rsiLongOk = false, rsiShortOk = false;
@@ -1276,6 +1553,7 @@ void UpdateChartComment()
       + "Dagens resultat: " + pnlTxt + "\n"
       + "Risk per affär: " + SvNum(g_riskPercent, 2) + " %\n"
       + "Status: " + status + "\n"
+      + "Nyhetsfilter: " + g_newsText + "\n"
       + "Öppna affärer: " + IntegerToString(openPos) + " / " + IntegerToString(InpMaxOpenPositions) + "\n"
       + "Push till iPhone: " + pushState + "\n"
       + "Servertid: " + TimeToString(TimeCurrent(), TIME_DATE | TIME_MINUTES) + "\n"
@@ -1367,6 +1645,7 @@ void OnTradeTransaction(const MqlTradeTransaction &trans,
    const long posId = HistoryDealGetInteger(trans.deal, DEAL_POSITION_ID);
    ForgetInitialRisk((ulong)posId);
    ForgetInitialRisk(trans.deal);
+   g_lastCloseTime = TimeCurrent();
 
    string sign = (profit >= 0.0 ? "+" : "");
    Notify("Affär stängd " + sign + SvNum(profit, 2) + " " + m_account.Currency());

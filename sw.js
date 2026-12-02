@@ -3,12 +3,12 @@
 // - network-first for same-origin documents if you want a fresh shell, but
 //   cache-first keeps the UI instant offline; APIs are cross-origin and
 //   are left to the network (never cached here).
-const CACHE = 'lejon-trader-v1';
+const CACHE = 'lejon-trader-v2';
 const SHELL = [
   './',
   './index.html',
   './style.css?v=1',
-  './app.js?v=1',
+  './app.js?v=2',
   './manifest.json',
   './icon-192.png',
   './icon-512.png',

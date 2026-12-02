@@ -15,28 +15,31 @@ Roboten är gjord för Hevar / Lejon. Den är öppen, enkel att förstå och **p
 
 ## Vad roboten gör (i korta ord)
 
-Tänk att roboten gör tre saker, i tur och ordning:
+Tänk att roboten gör fyra saker, i tur och ordning, på varje nytt 15-minutersljus:
 
-1. **Kollar den stora riktningen.** På en 1-timmesgraf jämför den två medellinjer (EMA 50 och EMA 200). Den köper bara när trenden pekar upp, och säljer bara när trenden pekar ner.
-2. **Väntar på ett bättre läge.** På en 15-minutersgraf vill den se att den kortare medellinjen pekar samma väg, att RSI har dippat och hämtat sig, och att marknaden faktiskt rör sig (ATR-filter). Den tittar bara på **stängda** 15-minutersljus, inte mitt i ett ljus.
-3. **Sätter skydd på varje affär.** Varje affär får ett stopp (ungefär 1,5 gånger den senaste rörelsen) och ett vinstmål (ungefär 2,5 gånger). Roboten räknar lotstorleken så att du i standardläget riskerar **0,5 %** av kontot per affär.
+1. **Kollar den stora riktningen.** På en 1-timmesgraf jämför den två medellinjer (EMA 50 och EMA 200). Den köper bara när trenden pekar upp, och säljer bara när den pekar ner. Nytt i 1.10: den snabba linjen måste också **luta** åt rätt håll, och priset måste ligga på rätt sida om EMA 200. Annars räknas trenden som oklar och roboten gör ingenting.
+2. **Väntar på ett bättre läge.** På 15-minutersgrafen vill den se att den kortare medellinjen pekar samma väg, att RSI har dippat och hämtat sig (en liten rekyl), och att marknaden rör sig lagom (ATR). Rör den sig för lite, eller **för vilt** (mer än 2,5 gånger det vanliga), står den över.
+3. **Kollar bromsarna.** Inga nya affärer runt viktiga USA-nyheter (30 min före och efter), vid för stor spread, utanför handelstid, fredag kväll, efter 3 förluster i rad samma dag, eller när dagens förlustgräns är nådd.
+4. **Sätter skydd på varje affär.** Stopp på 1,5 × ATR och vinstmål på 2,5 × ATR. Lotstorleken räknas så att du riskerar **0,5 %** av kontot per affär (på det lägsta av saldo och kapital). När affären gått plus flyttas stoppet till ingången (break-even) och följer sedan efter priset (trailing).
 
-Den använder **ingen martingale** (ingen dubbling efter förlust) och **inget grid** (inga staplade ordrar åt alla håll).
+Den använder **ingen martingale** (ingen dubbling efter förlust) och **inget grid** (inga staplade ordrar). Den gör få affärer med flit. Inga affärer på flera dagar kan vara helt normalt.
 
 ## Inbyggda bromsar
 
-- **Demolås på som standard.** På ett riktigt konto vägrar roboten att öppna affärer så länge inställningen *Handla bara på demokonto* är på.
-- **0,5 % risk per affär** (kan inte sättas hur högt som helst – den klampas säkert).
-- **Obligatorisk stop-loss och take-profit** på varje affär.
-- **Break-even:** när en affär gått plus med ungefär en “riskenhet” flyttas stoppet till ingången, plus en liten buffert.
-- **Trailingstopp** (valfritt, på som standard): stoppet kan följa efter priset, med ATR som avstånd.
-- **Daglig förlustgräns på 2 %.** Om kontot tappat 2 % sedan morgonen öppnas inga nya affärer förrän nästa serverdag. Du får en notis i iPhone.
-- **Spread-filter.** Handlar inte när skillnaden mellan köp- och säljpris är för stor (t.ex. vid nyheter).
-- **Max en öppen affär per symbol** (som standard).
-- **Tidsfilter för guld:** handlar bara 08:00–20:00 servertid (ungefär London + New York). Krypto är avstängt tidsfilter och kan handlas dygnet runt när marknaden är öppen.
-- **Push-notiser till iPhone** när en affär öppnas, när stoppet flyttas till break-even, när en affär stängs, och när dagsgränsen nås.
+- **Demolås på som standard.** På ett riktigt konto vägrar roboten att öppna affärer så länge *Handla bara på demokonto* är på.
+- **0,5 % risk per affär** (kan aldrig sättas över 5 %, och den varnar redan över 2 %).
+- **Obligatorisk stop-loss och take-profit** på varje affär, räknade från ATR och mäklarens minimiavstånd.
+- **Break-even och trailingstopp** med ATR som avstånd.
+- **Daglig förlustgräns på 2 %.** Nås den stängs robotens affärer (kan stängas av) och inga nya öppnas förrän nästa serverdag. Du får en notis i iPhone.
+- **Max 8 nya affärer per dag** och **max 3 förluster i rad** per dag, sedan paus.
+- **Kort vila** (2 ljus = 30 minuter) efter varje stängd affär, så den inte hoppar in igen direkt.
+- **Nyhetsfilter.** Använder MT5:s inbyggda ekonomiska kalender: inga nya affärer 30 minuter före och efter nyheter med hög viktighet för USD (t.ex. räntebesked, jobbsiffror, inflation). Om kalendern inte svarar pausar roboten hellre än att gissa. Filtret finns inte i Strategy Tester (MT5 tillåter det inte där).
+- **Spread-filter.** Handlar inte när skillnaden mellan köp- och säljpris är för stor.
+- **Max en öppen affär per symbol.**
+- **Tidsfilter för guld:** bara 08:00–20:00 servertid, och inga nya affärer fredag efter 20:00. Krypto handlas dygnet runt.
+- **Push-notiser till iPhone** när en affär öppnas, flyttas till break-even, stängs och när dagsgränsen nås.
 
-På grafen i MT5 syns en statusruta på svenska: trend, spread, dagens resultat, risk och om roboten är aktiv eller pausad.
+På grafen i MT5 syns en statusruta på svenska: trend, spread, dagens resultat, nyhetsfiltret och om roboten är aktiv eller pausad (och varför).
 
 ## Färdiga inställningar
 
@@ -56,18 +59,47 @@ Din mäklare kan kalla symbolerna olika saker: `XAUUSD`, `GOLD`, `XAUUSDm`, `BTC
 
 - [MQL5/Experts/LejonTrader/LejonTraderEA.mq5](MQL5/Experts/LejonTrader/LejonTraderEA.mq5) – själva roboten
 - [Presets/](Presets/) – färdiga inställningar för guld, Bitcoin och Ethereum
-- [GUIDE_IPHONE.md](GUIDE_IPHONE.md) – steg för steg, om du bara har iPhone
+- [GUIDE_IPHONE.md](GUIDE_IPHONE.md) – steg för steg med en vanlig Windows-VPS, om du inte har någon dator alls
 - [Lejon Trader (webbapp)](https://hevjaza.github.io/lejon-mt5/) – gratis live-signaler i mobilen, ingen VPS
 
-## Kort start (om du har Windows framför dig)
+## Steg för steg: kör roboten dygnet runt med MetaQuotes VPS
 
-1. Kopiera `LejonTraderEA.mq5` till MT5:s mapp `MQL5/Experts/LejonTrader/`.
-2. Öppna **MetaEditor** (F4), öppna filen och tryck **F7**. Det ska stå **0 errors** och **0 warnings**.
-3. I MT5: öppna en M15-graf för guld eller krypto, dra roboten till grafen, klicka **Ladda** och välj rätt `.set`-fil.
-4. Bocka i **Allow Algo Trading**, tryck OK, och slå på den gröna knappen **Algo Trading**.
-5. Testa först i **Strategy Tester** (Ctrl+R) och kör sedan minst 2–4 veckor på **demokonto**.
+Roboten kan **inte** köras i MT5-appen på iPhone. Den behöver ett MT5-program för dator som är igång hela tiden. Det enklaste är MetaQuotes egen VPS (en hyrd dator i molnet som är byggd för MT5).
 
-Hela iPhone-vägen (VPS + Windows App + push-notiser) finns i [GUIDE_IPHONE.md](GUIDE_IPHONE.md).
+**Pris (kollat på mql5.com/en/vps 2 december 2026):** 13 USD i månaden (*Optimal*), eller 10,83 USD i månaden om du betalar för en längre period (*Long*). Det finns 24 timmars gratis provtid, men **efter 24 timmar går den automatiskt över till betalt**. Fusion Markets egen VPS är bara gratis om du handlar över 20 lots på 30 dagar. Handla aldrig mer bara för att få den gratis.
+
+**Du behöver en dator EN gång** (Windows-dator, eller Mac med MT5 för Mac). MetaQuotes tillåter bara att man hyr och flyttar till VPS:en från datorprogrammet, inte från iPhone. Om du inte har en dator: låna en väns dator i 30 minuter, använd en dator på biblioteket (om du får installera program), eller hyr en vanlig Windows-VPS i en månad och följ [GUIDE_IPHONE.md](GUIDE_IPHONE.md). Efteråt räcker iPhone.
+
+### 1. Gör roboten redo på datorn (cirka 15 min)
+1. Installera **MetaTrader 5** från Fusion Markets hemsida och logga in på ditt **demokonto**.
+2. Ladda ner det här projektet: grön knapp **Code → Download ZIP**, packa upp.
+3. I MT5: **Arkiv → Öppna datamapp → MQL5 → Experts**. Skapa mappen `LejonTrader` och kopiera in `LejonTraderEA.mq5`.
+4. Tryck **F4** (MetaEditor), öppna filen och tryck **F7**. Det ska stå **0 errors**. Stäng MetaEditor.
+5. **Verktyg → Alternativ → Expert Advisors:** bocka i *Tillåt algoritmisk handel*.
+6. **Verktyg → Alternativ → Meddelanden:** klistra in ditt MetaQuotes ID från iPhone-appen (MT5-appen → Inställningar → Meddelanden) och tryck **Test**.
+
+### 2. Lägg roboten på graferna
+1. Öppna en **M15**-graf för guld (`XAUUSD`). Dra `LejonTraderEA` från Navigator till grafen.
+2. Fliken **Indata → Ladda** → välj `Presets/LejonTrader_XAUUSD_M15.set`. Bocka i **Allow Algo Trading**, tryck OK.
+3. Vill du ha krypto också: gör samma sak på en M15-graf för `BTCUSD` och `ETHUSD` med deras `.set`-filer.
+4. Tryck på knappen **Algo Trading** högst upp så att den blir **grön**. Kolla att statusrutan på grafen syns.
+
+### 3. Hyr VPS:en och flytta över
+1. Logga in på ditt MQL5-konto i MT5 (**Verktyg → Alternativ → Community**). Skapa ett gratis konto på mql5.com om du inte har ett.
+2. I **Navigator**: högerklicka på ditt demokonto → **Registrera en virtuell server** (*Register a Virtual Server*). MT5 väljer själv servern närmast Fusion Markets.
+3. Välj plan. Börja med provtiden eller en månad. Betala på mql5.com.
+4. Välj att flytta **Experter och indikatorer** (*Migrate experts and indicators*) och tryck **Migrera**.
+5. Vänta tills det står att migreringen är klar. Kolla journalen: högerklicka på VPS:en i Navigator → **Journal**. Där ska det stå att LejonTrader är laddad på dina grafer.
+6. Nu kan du **stänga av datorn**. Roboten fortsätter på VPS:en. Slå inte på samma robot på datorn samtidigt, annars kör två robotar på samma konto.
+
+**Viktigt:** VPS:en uppdateras inte av sig själv. Om du ändrar inställningar eller lägger till en graf på datorn måste du migrera igen (steg 3.4). Därför behöver du datorn igen bara när du vill ändra något.
+
+### 4. Följ allt från iPhone
+- Öppna MT5-appen på iPhone och logga in på samma demokonto. Där ser du affärerna live.
+- Push-notiserna kommer när roboten öppnar, flyttar stopp eller stänger en affär.
+
+### 5. Demo först, minst 4 veckor
+Låt roboten köra på **demokonto i minst 4 veckor** innan du ens funderar på riktiga pengar. Skriv upp resultatet varje vecka: antal affärer, vinst/förlust och största nedgången. Backtest och demo är **ingen garanti** för framtiden.
 
 ## Ärlig risktext
 
