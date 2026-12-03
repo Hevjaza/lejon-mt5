@@ -1,7 +1,7 @@
 ; LejonTrader – Bitcoin (BTCUSD) M15 – dygnet runt
 ; Standard MT5 .set-fil (key=value). Ladda via fliken Indata när du fäster roboten.
 ; InpTrendTF=16385 betyder H1, InpEntryTF=15 betyder M15.
-; Version 1.10: nyhetsfilter, trendlutning, max ATR, förluster i rad, fredagsstopp.
+; Version 1.20: AI-analytiker, kryptostöd, aktivare filter.
 ; Testa alltid på demokonto först. Ingen vinstgaranti.
 
 InpMagicNumber=260102
@@ -16,7 +16,7 @@ InpDailyMaxLossPct=2.0
 InpMaxSpreadPoints=2000
 InpMaxTradesPerDay=8
 InpSlAtrMult=1.5
-InpTpAtrMult=2.5
+InpTpAtrMult=3.0
 InpUseBreakEven=true
 InpBreakEvenR=1.0
 InpBreakEvenBufferPts=50
@@ -25,7 +25,7 @@ InpTrailAtrMult=1.5
 InpTrailStartR=1.0
 InpCloseOnDailyLimit=true
 InpMaxLossesInRow=3
-InpCooldownBars=2
+InpCooldownBars=1
 InpTrendTF=16385
 InpTrendFastPeriod=50
 InpTrendSlowPeriod=200
@@ -33,15 +33,15 @@ InpEntryTF=15
 InpEntryFastPeriod=20
 InpEntrySlowPeriod=50
 InpRsiPeriod=14
-InpRsiLongLevel=40.0
-InpRsiShortLevel=60.0
-InpRsiLookback=5
+InpRsiLongLevel=45.0
+InpRsiShortLevel=55.0
+InpRsiLookback=8
 InpAtrPeriod=14
 InpMinAtrPricePct=0.04
 InpMinAtrPoints=0
 InpRequireTrendSlope=true
 InpRequirePriceSide=true
-InpMaxAtrRatio=2.5
+InpMaxAtrRatio=3.0
 InpAtrAvgPeriod=100
 InpUseSessionFilter=false
 InpSessionStartHour=8
@@ -55,3 +55,11 @@ InpNewsMinutesBefore=30
 InpNewsMinutesAfter=30
 InpNewsHighOnly=true
 InpNewsBlockIfNoData=true
+InpAssetMode=2
+InpCryptoAlwaysOn=true
+InpCryptoMaxSpreadPct=0.10
+InpUseAiAnalyst=true
+InpAnalystUrl=https://raw.githubusercontent.com/Hevjaza/lejon-mt5/analyst-data/signal.json
+InpAnalystUrlCrypto=https://raw.githubusercontent.com/Hevjaza/lejon-mt5/analyst-data/signal_crypto.json
+InpAnalystMaxAgeMin=60
+InpAnalystPollMin=5

@@ -16,6 +16,14 @@
 //|  daglig förlustgräns, spread-filter, sessionsfilter, max en      |
 //|  position per symbol. Ingen martingale, inget grid.              |
 //|                                                                  |
+//|  Nytt i 1.20:                                                    |
+//|   - Gratis AI-nyhetsanalytiker (GitHub-signal, ingen nyckel):    |
+//|     RÖD = inga nya affärer, baisse = inga köp, hausse = inga sälj|
+//|     Inaktuell/onåbar signal => handlar som vanligt (blockerar ej)|
+//|   - Kryptostöd (BTCUSD, ETHUSD m.fl.): dygnet runt inkl. helg,   |
+//|     spreadfilter i % av priset, egen signal (signal_crypto.json) |
+//|   - Aktivare standard: längre tidsfönster, lösare RSI/ATR-filter |
+//|                                                                  |
 //|  Nytt i 1.10 (noggrannare):                                      |
 //|   - Nyhetsfilter via MT5:s inbyggda ekonomiska kalender          |
 //|   - Trendens lutning + pris på rätt sida om EMA 200 (H1)         |
@@ -31,7 +39,7 @@
 //+------------------------------------------------------------------+
 #property copyright   "Lejon / Hevar (Hevjaza)"
 #property link        "https://github.com/Hevjaza/lejon-mt5"
-#property version     "1.10"
+#property version     "1.20"
 #property description "LejonTrader: trend + pullback + ATR. Ingen vinstgaranti. Testa på demokonto först."
 
 #include <Trade\Trade.mqh>
@@ -39,8 +47,16 @@
 #include <Trade\AccountInfo.mqh>
 #include <Trade\SymbolInfo.mqh>
 
+enum ENUM_ASSET_MODE
+{
+   ASSET_AUTO   = 0,   // Automatiskt från symbolnamnet
+   ASSET_GOLD   = 1,   // Guld / metall
+   ASSET_CRYPTO = 2    // Krypto (dygnet runt)
+};
+
 //--- ===================== ALLMÄNT =====================
 input group "=== Allmänt ==="
+input ENUM_ASSET_MODE InpAssetMode = ASSET_AUTO; // Tillgångstyp (auto känner igen BTC/ETH/XAU)
 input long   InpMagicNumber        = 260101; // Magiskt nummer (unikt per inställning)
 input bool   InpDemoOnly           = true;   // Handla bara på demokonto (rekommenderas)
 input bool   InpSendPush           = true;   // Skicka push-notiser till iPhone
@@ -65,7 +81,7 @@ input double InpTrailAtrMult       = 1.5;    // Trailingstopp = X × ATR bakom p
 input double InpTrailStartR        = 1.0;    // Börja traila efter så många R
 input bool   InpCloseOnDailyLimit  = true;   // Stäng robotens affärer när dagsgränsen nås
 input int    InpMaxLossesInRow     = 3;      // Max förluster i rad per dag, sedan paus (0 = av)
-input int    InpCooldownBars       = 2;      // Vänta så många ljus efter en stängd affär (0 = av)
+input int    InpCooldownBars       = 1;      // Vänta så många ljus efter en stängd affär (0 = av)
 
 //--- ===================== STRATEGI =====================
 input group "=== Strategi ==="
@@ -76,25 +92,27 @@ input ENUM_TIMEFRAMES InpEntryTF   = PERIOD_M15; // Tidsram för ingång
 input int    InpEntryFastPeriod    = 20;         // Ingångs-EMA snabb (M15)
 input int    InpEntrySlowPeriod    = 50;         // Ingångs-EMA långsam (M15)
 input int    InpRsiPeriod          = 14;         // RSI-period
-input double InpRsiLongLevel       = 40.0;       // RSI-nivå för köp-återhämtning
-input double InpRsiShortLevel      = 60.0;       // RSI-nivå för sälj-återhämtning
-input int    InpRsiLookback        = 5;          // Hur många ljus bakåt RSI får ha dippat
+input double InpRsiLongLevel       = 45.0;       // RSI-nivå för köp-återhämtning
+input double InpRsiShortLevel      = 55.0;       // RSI-nivå för sälj-återhämtning
+input int    InpRsiLookback        = 8;          // Hur många ljus bakåt RSI får ha dippat
 input int    InpAtrPeriod          = 14;         // ATR-period
 input double InpMinAtrPricePct     = 0.04;       // Minsta ATR i % av priset (0 = av)
 input int    InpMinAtrPoints       = 0;          // Minsta ATR i punkter (0 = av)
 input bool   InpRequireTrendSlope  = true;       // Trend-EMA snabb måste luta åt affärens håll
 input bool   InpRequirePriceSide   = true;       // Priset måste ligga på rätt sida om trend-EMA långsam
-input double InpMaxAtrRatio        = 2.5;        // Handla inte om ATR > X × snitt-ATR (0 = av)
+input double InpMaxAtrRatio        = 3.0;        // Handla inte om ATR > X × snitt-ATR (0 = av)
 input int    InpAtrAvgPeriod       = 100;        // Antal ljus för snitt-ATR
 
 //--- ===================== SESSION =====================
 input group "=== Handelstider (serverns klocka) ==="
-input bool   InpUseSessionFilter   = true;   // Använd tidsfilter
-input int    InpSessionStartHour   = 8;      // Start timme (0-23)
+input bool   InpUseSessionFilter   = true;   // Använd tidsfilter (gäller guld; krypto styrs nedan)
+input bool   InpCryptoAlwaysOn     = true;   // Krypto: handla dygnet runt inkl. helg (ignorerar tidsfilter och fredagsstopp)
+input double InpCryptoMaxSpreadPct = 0.10;   // Krypto: max spread i % av priset (0 = av; ersätter punktgränsen)
+input int    InpSessionStartHour   = 3;      // Start timme (0-23)
 input int    InpSessionStartMinute = 0;      // Start minut (0-59)
-input int    InpSessionEndHour     = 20;     // Slut timme (0-23)
+input int    InpSessionEndHour     = 22;     // Slut timme (0-23)
 input int    InpSessionEndMinute   = 0;      // Slut minut (0-59)
-input int    InpFridayStopHour     = 20;     // Inga nya affärer fredag från denna timme (-1 = av)
+input int    InpFridayStopHour     = 21;     // Inga nya affärer fredag från denna timme (-1 = av)
 
 //--- ===================== NYHETER =====================
 input group "=== Nyhetsfilter (MT5:s ekonomiska kalender) ==="
@@ -104,6 +122,14 @@ input int    InpNewsMinutesBefore  = 30;     // Minuter före nyheten utan nya a
 input int    InpNewsMinutesAfter   = 30;     // Minuter efter nyheten utan nya affärer
 input bool   InpNewsHighOnly       = true;   // Bara hög viktighet (av = även medel)
 input bool   InpNewsBlockIfNoData  = true;   // Pausa om kalendern inte svarar (säkrast)
+
+//--- ===================== AI-ANALYTIKER =====================
+input group "=== AI-nyhetsanalytiker (gratis, valfri) ==="
+input bool   InpUseAiAnalyst       = true;   // Använd AI-analytikern (RÖD = pausa, baisse = inga köp, hausse = inga sälj)
+input string InpAnalystUrl         = "https://raw.githubusercontent.com/Hevjaza/lejon-mt5/analyst-data/signal.json";        // Signal för guld
+input string InpAnalystUrlCrypto   = "https://raw.githubusercontent.com/Hevjaza/lejon-mt5/analyst-data/signal_crypto.json";  // Signal för krypto
+input int    InpAnalystMaxAgeMin   = 60;     // Signalen är inaktuell efter så många minuter (då handlar boten som vanligt)
+input int    InpAnalystPollMin     = 5;      // Hämta ny signal var X:e minut
 
 //--- objekt från standardbiblioteket
 CTrade        m_trade;
@@ -144,6 +170,252 @@ double   g_riskPercent     = 0.5;
 double   g_dailyMaxLossPct = 2.0;
 
 const string EA_NAME = "LejonTrader";
+
+
+//+------------------------------------------------------------------+
+//| MODUL: AI-signal (hämtar och tolkar signal-JSON via WebRequest)   |
+//|  - Minimal JSON-tolk (bara fälten vi behöver)                     |
+//|  - Fail-open: fel/inaktuell signal blockerar aldrig handeln       |
+//+------------------------------------------------------------------+
+enum ENUM_AI_STATE
+{
+   AI_OFF = 0,        // avstängd i inställningarna
+   AI_PENDING,        // inte hämtad än
+   AI_FRESH,          // giltig och färsk
+   AI_STALE,          // för gammal => ignoreras
+   AI_ERROR           // kunde inte hämtas/tolkas => ignoreras
+};
+
+bool JsonIsSpace(const ushort c)
+{
+   return (c == ' ' || c == '\t' || c == '\r' || c == '\n');
+}
+
+// Plockar ut värdet för "key" (text eller tal). Tom sträng om det saknas.
+string JsonField(const string json, const string key)
+{
+   const string pat = "\"" + key + "\"";
+   const int n = StringLen(json);
+   int from = 0;
+   while(true)
+   {
+      int p = StringFind(json, pat, from);
+      if(p < 0)
+         return "";
+      from = p + StringLen(pat);
+      if(p > 0 && StringGetCharacter(json, p - 1) == '\\')
+         continue;                            // citattecken inne i en text
+      int i = from;
+      while(i < n && JsonIsSpace(StringGetCharacter(json, i)))
+         i++;
+      if(i >= n || StringGetCharacter(json, i) != ':')
+         continue;
+      i++;
+      while(i < n && JsonIsSpace(StringGetCharacter(json, i)))
+         i++;
+      if(i >= n)
+         return "";
+      if(StringGetCharacter(json, i) == '"')
+      {
+         i++;
+         string out = "";
+         while(i < n)
+         {
+            ushort c = StringGetCharacter(json, i);
+            if(c == '\\' && i + 1 < n)
+            {
+               ushort d = StringGetCharacter(json, i + 1);
+               if(d == 'n')
+                  out += " ";
+               else
+                  out += ShortToString(d);
+               i += 2;
+               continue;
+            }
+            if(c == '"')
+               break;
+            out += ShortToString(c);
+            i++;
+         }
+         return out;
+      }
+      int j = i;                               // tal
+      while(j < n)
+      {
+         ushort c = StringGetCharacter(json, j);
+         if(c == ',' || c == '}' || JsonIsSpace(c))
+            break;
+         j++;
+      }
+      return StringSubstr(json, i, j - i);
+   }
+   return "";
+}
+
+// "2026-12-03T08:25:11Z" -> datetime (UTC)
+datetime ParseIsoUtc(const string iso)
+{
+   if(StringLen(iso) < 19)
+      return 0;
+   string t = StringSubstr(iso, 0, 4) + "." + StringSubstr(iso, 5, 2) + "." + StringSubstr(iso, 8, 2)
+              + " " + StringSubstr(iso, 11, 8);
+   return StringToTime(t);
+}
+
+class CAiSignal
+{
+private:
+   string        m_url;
+   int           m_maxAgeMin;
+   int           m_pollMin;
+   datetime      m_nextPoll;
+   datetime      m_updatedUtc;
+   ENUM_AI_STATE m_state;
+   string        m_light;       // green|yellow|red
+   string        m_bias;        // bullish|bearish|neutral
+   string        m_reason;
+   string        m_error;
+   double        m_score;
+   int           m_fails;
+
+   void Fail(const string why)
+   {
+      m_fails++;
+      m_state = AI_ERROR;
+      m_error = why;
+      Print("LejonTrader: AI-signal: ", why, " – handlar som vanligt.");
+   }
+
+public:
+   CAiSignal()
+   {
+      m_url = "";
+      m_maxAgeMin = 60;
+      m_pollMin = 5;
+      m_nextPoll = 0;
+      m_updatedUtc = 0;
+      m_state = AI_OFF;
+      m_light = "";
+      m_bias = "";
+      m_reason = "";
+      m_error = "";
+      m_score = 0.0;
+      m_fails = 0;
+   }
+
+   void Configure(const string url, const bool enabled, const int maxAgeMin, const int pollMin)
+   {
+      m_url       = url;
+      m_maxAgeMin = (maxAgeMin < 5 ? 5 : maxAgeMin);
+      m_pollMin   = (pollMin < 1 ? 1 : pollMin);
+      m_nextPoll  = 0;
+      m_state     = (enabled && StringLen(url) > 0) ? AI_PENDING : AI_OFF;
+   }
+
+   // Anropas från OnTimer. Hämtar högst var m_pollMin:e minut.
+   void Poll()
+   {
+      if(m_state == AI_OFF)
+         return;
+      const datetime nowLocal = TimeLocal();
+      if(m_nextPoll > nowLocal)
+         return;
+      // vid upprepade fel: vänta längre (max 15 min) så vi inte spammar
+      int wait = m_pollMin * 60;
+      if(m_fails > 0)
+         wait = MathMin(15 * 60, wait * (1 + MathMin(m_fails, 3)));
+      m_nextPoll = nowLocal + wait;
+
+      if((bool)MQLInfoInteger(MQL_TESTER))
+      {
+         m_state = AI_ERROR;
+         m_error = "ej i Strategy Tester";
+         return;
+      }
+
+      char   post[], result[];
+      string respHeaders;
+      ResetLastError();
+      const string url = m_url + "?t=" + IntegerToString((long)TimeGMT());
+      const int code = WebRequest("GET", url, "Cache-Control: no-cache\r\n", 8000, post, result, respHeaders);
+      if(code == -1)
+      {
+         const int err = GetLastError();
+         if(err == 4060)
+            Fail("URL ej tillåten i MT5 (Verktyg > Alternativ > Expert Advisors)");
+         else
+            Fail("nätverksfel " + IntegerToString(err));
+         return;
+      }
+      if(code != 200)
+      {
+         Fail("HTTP " + IntegerToString(code));
+         return;
+      }
+      const string json = CharArrayToString(result, 0, WHOLE_ARRAY, CP_UTF8);
+      const string light = JsonField(json, "light");
+      const string bias  = JsonField(json, "bias");
+      const datetime upd = ParseIsoUtc(JsonField(json, "updated_utc"));
+      if((light != "green" && light != "yellow" && light != "red") ||
+         (bias != "bullish" && bias != "bearish" && bias != "neutral") || upd == 0)
+      {
+         Fail("ogiltigt svar (saknar light/bias/updated_utc)");
+         return;
+      }
+      const string oldKey = m_light + "/" + m_bias;
+      m_light      = light;
+      m_bias       = bias;
+      m_reason     = JsonField(json, "reason_sv");
+      m_score      = StringToDouble(JsonField(json, "score"));
+      m_updatedUtc = upd;
+      m_fails      = 0;
+      m_error      = "";
+      m_state      = AI_FRESH;
+      if(oldKey != light + "/" + bias)
+         PrintFormat("LejonTrader: AI-signal %s / %s (poäng %.2f): %s", light, bias, m_score, m_reason);
+   }
+
+   int AgeMinutes() const
+   {
+      if(m_updatedUtc == 0)
+         return -1;
+      long d = (long)TimeGMT() - (long)m_updatedUtc;
+      return (int)(d < 0 ? 0 : d / 60);
+   }
+
+   // Aktuellt tillstånd inklusive åldersbedömning
+   ENUM_AI_STATE State() const
+   {
+      if(m_state == AI_FRESH && AgeMinutes() > m_maxAgeMin)
+         return AI_STALE;
+      return m_state;
+   }
+
+   bool   Usable()      const { return State() == AI_FRESH; }
+   bool   IsRed()       const { return Usable() && m_light == "red"; }
+   bool   BlocksLong()  const { return Usable() && m_bias == "bearish"; }
+   bool   BlocksShort() const { return Usable() && m_bias == "bullish"; }
+   string Reason()      const { return m_reason; }
+
+   // Rad till panelen
+   string PanelText() const
+   {
+      switch(State())
+      {
+         case AI_OFF:     return "AI-analytiker: av";
+         case AI_PENDING: return "AI-analytiker: hämtar ... (handlar som vanligt)";
+         case AI_STALE:   return "AI-analytiker: inaktuell (" + IntegerToString(AgeMinutes()) + " min) – handlar som vanligt";
+         case AI_ERROR:   return "AI-analytiker: ej tillgänglig – handlar som vanligt (" + m_error + ")";
+         default: break;
+      }
+      string ljus = (m_light == "green" ? "GRÖN" : (m_light == "red" ? "RÖD" : "GUL"));
+      string bias = (m_bias == "bullish" ? "hausse" : (m_bias == "bearish" ? "baisse" : "neutral"));
+      return "AI-analytiker: " + ljus + " (" + bias + ") " + m_reason + " [" + IntegerToString(AgeMinutes()) + " min]";
+   }
+};
+
+CAiSignal g_ai;
+bool      g_isCrypto = false;   // sätts i OnInit (per-symbol-inställning)
 
 //--- framåtdeklaration (används innan funktionen är skriven)
 void CloseAllOurPositions(const string why);
@@ -276,6 +548,24 @@ bool LevelIsFrozen(const double level, const double refPrice)
 }
 
 //+------------------------------------------------------------------+
+//| Är symbolen krypto? (auto: BTC/ETH/XBT/LTC/SOL/XRP/DOGE ...)      |
+//+------------------------------------------------------------------+
+bool DetectCrypto()
+{
+   if(InpAssetMode == ASSET_CRYPTO)
+      return true;
+   if(InpAssetMode == ASSET_GOLD)
+      return false;
+   string u = _Symbol;
+   StringToUpper(u);
+   const string keys[] = {"BTC", "ETH", "XBT", "LTC", "SOL", "XRP", "DOGE", "ADA", "BNB", "DOT", "LINK", "AVAX"};
+   for(int i = 0; i < ArraySize(keys); i++)
+      if(StringFind(u, keys[i]) >= 0)
+         return true;
+   return false;
+}
+
+//+------------------------------------------------------------------+
 //| Expert initialization                                             |
 //+------------------------------------------------------------------+
 int OnInit()
@@ -290,6 +580,15 @@ int OnInit()
       Print(EA_NAME, ": väntar på kurser för ", _Symbol);
 
    SymbolSelect(_Symbol, true);
+
+   g_isCrypto = DetectCrypto();
+   g_ai.Configure(g_isCrypto ? InpAnalystUrlCrypto : InpAnalystUrl, InpUseAiAnalyst,
+                  InpAnalystMaxAgeMin, InpAnalystPollMin);
+   EventSetTimer(15);
+   g_ai.Poll();
+   PrintFormat("%s: tillgång %s | AI-analytiker %s | tidsfilter %s", EA_NAME,
+               g_isCrypto ? "KRYPTO" : "GULD/ÖVRIGT", InpUseAiAnalyst ? "på" : "av",
+               (g_isCrypto && InpCryptoAlwaysOn) ? "av (dygnet runt)" : (InpUseSessionFilter ? "på" : "av"));
 
    g_riskPercent     = ClampRisk(InpRiskPercent, 0.05, 5.0);
    g_dailyMaxLossPct = ClampRisk(InpDailyMaxLossPct, 0.5, 10.0);
@@ -409,6 +708,7 @@ int OnInit()
 //+------------------------------------------------------------------+
 void OnDeinit(const int reason)
 {
+   EventKillTimer();
    if(g_hTrendFast != INVALID_HANDLE) { IndicatorRelease(g_hTrendFast); g_hTrendFast = INVALID_HANDLE; }
    if(g_hTrendSlow != INVALID_HANDLE) { IndicatorRelease(g_hTrendSlow); g_hTrendSlow = INVALID_HANDLE; }
    if(g_hEntryFast != INVALID_HANDLE) { IndicatorRelease(g_hEntryFast); g_hEntryFast = INVALID_HANDLE; }
@@ -523,6 +823,15 @@ int SpreadPoints()
 //+------------------------------------------------------------------+
 bool SpreadOK()
 {
+   if(g_isCrypto && InpCryptoMaxSpreadPct > 0.0)
+   {
+      if(!m_symbol.RefreshRates())
+         return false;
+      const double ask = m_symbol.Ask(), bid = m_symbol.Bid();
+      if(ask <= 0.0 || bid <= 0.0 || ask < bid)
+         return false;
+      return ((ask - bid) / ((ask + bid) * 0.5) * 100.0 <= InpCryptoMaxSpreadPct);
+   }
    if(InpMaxSpreadPoints <= 0)
       return true;
    return (SpreadPoints() <= InpMaxSpreadPoints);
@@ -541,6 +850,8 @@ int MinutesOfDay(const int hour, const int minute)
 //+------------------------------------------------------------------+
 bool InSession()
 {
+   if(g_isCrypto && InpCryptoAlwaysOn)
+      return true;                 // krypto handlas dygnet runt, även helger
    if(!InpUseSessionFilter)
       return true;
 
@@ -563,6 +874,8 @@ bool InSession()
 //+------------------------------------------------------------------+
 bool FridayCutoff()
 {
+   if(g_isCrypto && InpCryptoAlwaysOn)
+      return false;
    if(InpFridayStopHour < 0)
       return false;
    MqlDateTime t;
@@ -815,6 +1128,11 @@ bool CanOpenNewTrade(string &reason)
    if(InpUseNewsFilter && g_newsError && InpNewsBlockIfNoData)
    {
       reason = "Pausad – nyhetskalendern svarar inte (säkerhetsläge)";
+      return false;
+   }
+   if(g_ai.IsRed())
+   {
+      reason = "Pausad – AI-analytiker RÖD: " + g_ai.Reason();
       return false;
    }
    if(!SpreadOK())
@@ -1384,8 +1702,22 @@ void TryEnter()
       return;
    }
 
-   const bool longSignal  = InpAllowLongs  && trendDir > 0 && entryLongAlign  && rsiLongOk;
-   const bool shortSignal = InpAllowShorts && trendDir < 0 && entryShortAlign && rsiShortOk;
+   bool longSignal  = InpAllowLongs  && trendDir > 0 && entryLongAlign  && rsiLongOk;
+   bool shortSignal = InpAllowShorts && trendDir < 0 && entryShortAlign && rsiShortOk;
+   if(longSignal && g_ai.BlocksLong())
+   {
+      longSignal = false;
+      g_statusReason = "Aktiv – köpsignal blockerad av AI-analytiker (baisse)";
+      PrintFormat("%s: köp hoppades över – AI-analytikern är baisse.", EA_NAME);
+      return;
+   }
+   if(shortSignal && g_ai.BlocksShort())
+   {
+      shortSignal = false;
+      g_statusReason = "Aktiv – säljsignal blockerad av AI-analytiker (hausse)";
+      PrintFormat("%s: sälj hoppades över – AI-analytikern är hausse.", EA_NAME);
+      return;
+   }
 
    long tradeMode = SymbolInfoInteger(_Symbol, SYMBOL_TRADE_MODE);
    bool canLong   = (tradeMode == SYMBOL_TRADE_MODE_FULL || tradeMode == SYMBOL_TRADE_MODE_LONGONLY);
@@ -1546,7 +1878,7 @@ void UpdateChartComment()
 
    string text =
       "────── " + EA_NAME + " ──────\n"
-      + "Symbol: " + _Symbol + "\n"
+      + "Symbol: " + _Symbol + " (" + (g_isCrypto ? "krypto, " + (InpCryptoAlwaysOn ? "dygnet runt" : "tidsfilter") : "guld/övrigt") + ")\n"
       + "Trend (" + EnumToString(InpTrendTF) + "): " + (haveSignals ? TrendText(trendDir) : "väntar på data") + "\n"
       + "Spread: " + IntegerToString(spread) + " punkter"
       + (InpMaxSpreadPoints > 0 ? " (max " + IntegerToString(InpMaxSpreadPoints) + ")" : "") + "\n"
@@ -1554,6 +1886,7 @@ void UpdateChartComment()
       + "Risk per affär: " + SvNum(g_riskPercent, 2) + " %\n"
       + "Status: " + status + "\n"
       + "Nyhetsfilter: " + g_newsText + "\n"
+      + g_ai.PanelText() + "\n"
       + "Öppna affärer: " + IntegerToString(openPos) + " / " + IntegerToString(InpMaxOpenPositions) + "\n"
       + "Push till iPhone: " + pushState + "\n"
       + "Servertid: " + TimeToString(TimeCurrent(), TIME_DATE | TIME_MINUTES) + "\n"
@@ -1569,6 +1902,8 @@ void OnTick()
 {
    UpdateDayState();
    DailyLossLimitReached();
+
+   g_ai.Poll();   // hämtar bara om det är dags (säkerhetsnät om timern uteblir)
 
    if(!m_symbol.RefreshRates())
    {
@@ -1611,6 +1946,14 @@ void OnTick()
    }
 
    UpdateChartComment();
+}
+
+//+------------------------------------------------------------------+
+//| Timer: hämta AI-signalen (var InpAnalystPollMin:e minut)          |
+//+------------------------------------------------------------------+
+void OnTimer()
+{
+   g_ai.Poll();
 }
 
 //+------------------------------------------------------------------+

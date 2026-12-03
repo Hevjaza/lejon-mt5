@@ -1,0 +1,49 @@
+name: AI news analyst
+
+on:
+  schedule:
+    - cron: "*/15 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: analyst
+  cancel-in-progress: false
+
+jobs:
+  analyse:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: analyst/requirements.txt
+      - run: pip install -r analyst/requirements.txt
+      - name: Unit tests
+        run: python -m unittest discover -s analyst
+      - name: Build signals
+        run: python analyst/news_analyst.py out
+      - name: Validate output
+        run: |
+          python - <<'PY'
+          import json
+          for f in ("signal.json", "signal_gold.json", "signal_crypto.json"):
+              d = json.load(open("out/" + f))
+              assert d["bias"] in ("bullish", "bearish", "neutral"), f
+              assert d["light"] in ("green", "yellow", "red"), f
+              assert isinstance(d["top_headlines"], list), f
+          PY
+      - name: Publish to analyst-data (force push)
+        run: |
+          cd out
+          git init -q -b analyst-data
+          git config user.name "lejon-analyst[bot]"
+          git config user.email "lejon-analyst@users.noreply.github.com"
+          git add -A
+          git commit -q -m "signals $(date -u +%Y-%m-%dT%H:%MZ)"
+          git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" analyst-data

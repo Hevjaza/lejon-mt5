@@ -36,7 +36,7 @@ Den använder **ingen martingale** (ingen dubbling efter förlust) och **inget g
 - **Nyhetsfilter.** Använder MT5:s inbyggda ekonomiska kalender: inga nya affärer 30 minuter före och efter nyheter med hög viktighet för USD (t.ex. räntebesked, jobbsiffror, inflation). Om kalendern inte svarar pausar roboten hellre än att gissa. Filtret finns inte i Strategy Tester (MT5 tillåter det inte där).
 - **Spread-filter.** Handlar inte när skillnaden mellan köp- och säljpris är för stor.
 - **Max en öppen affär per symbol.**
-- **Tidsfilter för guld:** bara 08:00–20:00 servertid, och inga nya affärer fredag efter 20:00. Krypto handlas dygnet runt.
+- **Tidsfilter för guld:** bara 03:00–22:00 servertid, och inga nya affärer fredag efter 21:00. Krypto handlas dygnet runt.
 - **Push-notiser till iPhone** när en affär öppnas, flyttas till break-even, stängs och när dagsgränsen nås.
 
 På grafen i MT5 syns en statusruta på svenska: trend, spread, dagens resultat, nyhetsfiltret och om roboten är aktiv eller pausad (och varför).
@@ -47,13 +47,50 @@ Lägg roboten på en **M15-graf** (15 minuter) och ladda rätt fil under fliken 
 
 | Fil | För | Magiskt nummer | Tidsfilter | Max spread |
 |---|---|---|---|---|
-| [Presets/LejonTrader_XAUUSD_M15.set](Presets/LejonTrader_XAUUSD_M15.set) | Guld | 260101 | 08:00–20:00 på | 45 punkter |
+| [Presets/LejonTrader_XAUUSD_M15.set](Presets/LejonTrader_XAUUSD_M15.set) | Guld | 260101 | 03:00–22:00 på | 45 punkter |
 | [Presets/LejonTrader_BTCUSD_M15.set](Presets/LejonTrader_BTCUSD_M15.set) | Bitcoin | 260102 | av (dygnet runt) | 2000 punkter |
 | [Presets/LejonTrader_ETHUSD_M15.set](Presets/LejonTrader_ETHUSD_M15.set) | Ethereum | 260103 | av (dygnet runt) | 800 punkter |
 
 Din mäklare kan kalla symbolerna olika saker: `XAUUSD`, `GOLD`, `XAUUSDm`, `BTCUSD`, `BTCUSDm`, `ETHUSD` och liknande. Det går bra – roboten använder automatiskt den graf du släpper den på.
 
 **Tips:** titta på raden *Spread* i statusrutan. Om roboten ofta säger att spreaden är för stor kan du höja maxvärdet lite. Sänk det inte bara för att få fler affärer.
+
+## AI-nyhetsanalytiker och krypto (version 1.20)
+
+En gratis "AI-analytiker" läser nyhetsrubriker var 15:e minut och ger roboten ett trafikljus. Ingen betaltjänst och ingen nyckel behövs.
+
+**Så fungerar det**
+
+- Ett skript ([analyst/news_analyst.py](analyst/news_analyst.py)) körs av GitHub Actions ([analyst.yml](.github/workflows/analyst.yml)) var 15:e minut.
+- Det läser öppna RSS-flöden (Google News, FXStreet, CoinDesk, Cointelegraph, Decrypt, The Block), tar bort dubbletter, väger källorna, låter gamla rubriker tona ut och poängsätter med VADER plus egna termlistor (Fed, inflation, jobbsiffror, krig, dollarn, ETF, hack m.m.).
+- Resultatet publiceras på grenen `analyst-data`:
+  - Guld: `https://raw.githubusercontent.com/Hevjaza/lejon-mt5/analyst-data/signal.json` (samma som `signal_gold.json`)
+  - Krypto: `https://raw.githubusercontent.com/Hevjaza/lejon-mt5/analyst-data/signal_crypto.json`
+- Roboten hämtar rätt fil för grafens symbol var 5:e minut:
+  - **RÖD** (stor händelse eller hög osäkerhet): inga nya affärer.
+  - **GRÖN + baisse**: inga köp. **GRÖN + hausse**: inga sälj.
+  - **GUL** (blandat): roboten handlar som vanligt.
+  - Om signalen är äldre än 60 minuter eller inte går att hämta handlar roboten **som vanligt** och visar det i panelen. AI-analytikern kan alltså aldrig stoppa roboten av misstag.
+- Panelen visar en rad: `AI-analytiker: GRÖN (hausse) ...`.
+
+**Engångsinställning i MT5 (krävs, annars kan roboten inte hämta signalen)**
+
+1. Klicka på **Verktyg > Alternativ > Expert Advisors**.
+2. Bocka i **Tillåt WebRequest för listade URL**.
+3. Lägg till `https://raw.githubusercontent.com` och klicka **OK**.
+
+**Krypto (BTCUSD, ETHUSD m.fl.)**
+
+- Roboten känner igen krypto på symbolnamnet (BTC, ETH, XBT m.fl.) och handlar då **dygnet runt, även på helgen**. Tidsfilter och fredagsstopp används inte för krypto.
+- Spreadfilter räknas i procent av priset (standard 0,10 %), lotstorlek räknas från kontraktsstorlek och tick-värde, och mäklarens min-lot och lot-steg respekteras.
+- Samma risk som för guld: 0,5 % per affär, stop-loss 1,5 × ATR, take-profit 3,0 × ATR, break-even och trailing.
+- Kontrollera symbolnamnet i Marknadsbevakning hos din mäklare (t.ex. `BTCUSD`, `ETHUSD`). Heter det något annat funkar det ändå så länge namnet innehåller BTC eller ETH, annars sätt *Tillgångstyp* till Krypto i Indata.
+
+**Aktivare standard i 1.20:** guld handlas 03:00-22:00 servertid (före 08:00-20:00), RSI-nivåerna är lite lösare (45/55), RSI-fönstret är längre och ATR-filtret mildare. Riskreglerna är oförändrade.
+
+**Köra skriptet själv:** `pip install -r analyst/requirements.txt` och `python analyst/news_analyst.py ut`. Tester: `python -m unittest discover -s analyst`.
+
+> AI-analytikern är ett nyhetsfilter, inte en kristallkula. Rubriker kan vara fel eller sena. Ingen vinstgaranti.
 
 ## Filer i projektet
 
