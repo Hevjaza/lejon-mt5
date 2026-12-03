@@ -56,7 +56,7 @@ input double InpDailyMaxLossPct    = 2.0;    // Daglig förlustgräns (% av morg
 input int    InpMaxSpreadPoints    = 45;     // Max spread i punkter (0 = av)
 input int    InpMaxTradesPerDay    = 8;      // Max nya affärer per dag (0 = obegränsat)
 input double InpSlAtrMult          = 1.5;    // Stop-loss = X × ATR
-input double InpTpAtrMult          = 2.5;    // Take-profit = X × ATR
+input double InpTpAtrMult          = 3.0;    // Take-profit = X × ATR (1:2 mot SL 1.5)
 input bool   InpUseBreakEven       = true;   // Flytta stopp till ingång vid +R
 input double InpBreakEvenR         = 1.0;    // Aktivera break-even vid så många R
 input int    InpBreakEvenBufferPts = 10;     // Liten buffert i punkter ovanför/under ingång
