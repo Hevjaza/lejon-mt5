@@ -1,0 +1,18 @@
+{
+  "updated_utc": "2026-12-05T18:15:40Z",
+  "asset": "crypto",
+  "bias": "neutral",
+  "light": "yellow",
+  "score": -0.23,
+  "confidence": 0.15,
+  "headlines_used": 80,
+  "top_headlines": [
+    "Bitcoin Plunges to Nearly Three-Year Low as AI and Quantum Warnings Spark Encryption Fears",
+    "Bitcoin Plunges Below $42,000: How Far Below Its Realized Price Has Bitcoin Fallen in Past Crashes?",
+    "Bitcoin Price Nears $40K as Crypto Liquidations Swell to $4.34 Billion",
+    "Trump Media Covers $25M Margin Call as Bitcoin Sinks Below $44K",
+    "Crypto Sell-off Today – How Low Can Bitcoin Price Go?"
+  ],
+  "reason_sv": "Nyheterna är blandade, ingen tydlig riktning.",
+  "version": "2.0"
+}
