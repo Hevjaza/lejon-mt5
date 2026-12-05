@@ -682,6 +682,13 @@
     return `<div class="badge wait">🟡 AVVAKTA</div>`;
   }
 
+  function nowAdvice(strat, item) {
+    if (!item || item.error || !strat || !strat.ok) return { cls: "err", txt: "Kunde inte räkna ut läget just nu." };
+    if (strat.signal === "buy") return { cls: "buy", txt: "Köpsignal" };
+    if (strat.signal === "sell") return { cls: "sell", txt: "Säljsignal" };
+    return { cls: "wait", txt: "Vänta – ingen signal" };
+  }
+
   function pillMark(st) {
     if (st === "on") return "✓";
     if (st === "bad") return "!";
@@ -750,6 +757,7 @@
         <div><b>${esc(p.title)}</b><span>${esc(p.detail)}</span></div>
       </div>`).join("");
 
+    const now = nowAdvice(strat, item);
     return `<article class="card" data-id="${inst.id}">
       <div class="inst-head">
         <div class="inst-title">
@@ -762,6 +770,7 @@
         </div>
       </div>
       ${signalBadge(strat)}
+      <p class="nowline ${now.cls}">Vad gör jag nu? ${esc(now.txt)}</p>
       <div class="chart-wrap">
         <canvas class="chart" width="360" height="176" aria-label="M15-ljusgraf för ${esc(inst.mt5)}"></canvas>
         <div class="legend"><span><i class="e20"></i>EMA 20</span><span><i class="e50"></i>EMA 50</span><span><i class="sl"></i>SL</span><span><i class="tp"></i>TP</span></div>
