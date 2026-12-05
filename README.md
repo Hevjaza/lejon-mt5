@@ -92,10 +92,58 @@ En gratis "AI-analytiker" läser nyhetsrubriker var 15:e minut och ger roboten e
 
 > AI-analytikern är ett nyhetsfilter, inte en kristallkula. Rubriker kan vara fel eller sena. Ingen vinstgaranti.
 
+## LejonScalper 1.00 – många små affärer (ny robot nr 2)
+
+LejonScalper är en **andra robot** som handlar mycket oftare än LejonTrader: många små affärer per dag på 5-minutersgrafer (M5) i stället för få stora på 15 minuter. Tanken är att köra båda på **demokontot fram till slutet av januari 2027**, jämföra dem med skriptet *LejonJamfor* och sedan välja den bästa innan du går över till riktiga pengar.
+
+**Så handlar den (kort):**
+
+1. **Trend-rekyl:** när den snabba linjen (EMA 20) ligger över trendlinjen (EMA 50) och trendlinjen pekar uppåt, köper den när priset har nuddat EMA 20 och ljuset stänger grönt ovanför. Tvärtom för sälj.
+2. **Sidledes marknad:** när det inte finns någon trend handlar den studsar mot Bollinger-banden: priset sticker utanför bandet och stänger tillbaka innanför, och då tar roboten en affär tillbaka mot mitten.
+3. **Kostnadsfilter:** innan varje affär räknar den ut vinstmålet (från ATR) och jämför med kostnaden (spread + kommission). Målet måste vara minst **3,5 gånger kostnaden**. Annars står den över och skriver *"för dyrt nu"* i panelen.
+4. **Skydd på varje affär:** stop-loss 1,0 × ATR, take-profit 1,2 × stop-loss, break-even vid +0,6 R (stoppet flyttas till ingång plus kommission), och **tidsstopp**: affären stängs efter 60 minuter om den inte har nått målet.
+
+**Bromsar (standard):** 0,25 % risk per affär (cirka 25 € på 10 000 €), max 2 öppna affärer per symbol, **daglig förlustgräns 3 %** för alla Scalper-grafer tillsammans, max 100 affärer per dag och graf, 30 minuters paus efter 4 förluster i rad, spreadfilter (krypto max 0,06 % av priset), nyhetsfilter (15 min före/efter viktiga USA-nyheter), tidsfilter för guld och demolås. AI-analytikern fungerar precis som i LejonTrader (RÖD = paus).
+
+**Krockar den med LejonTrader?** Nej. LejonScalper använder egna magiska nummer (**2701xx**) och LejonTrader använder **2601xx**. Varje robot rör bara sina egna affärer, även på samma symbol (ditt Fusion-konto är ett hedge-konto). Lägg Scalper på **nya grafer**, inte på de grafer där LejonTrader redan sitter (en graf kan bara ha en robot).
+
+**Vilka symboler?**
+
+| Fil | Symbol | Magiskt nummer | Rekommendation |
+|---|---|---|---|
+| [Presets/LejonScalper_BTCUSD_M5.set](Presets/LejonScalper_BTCUSD_M5.set) | Bitcoin | 270102 | **Rekommenderas.** Spread cirka 0,03 %, dygnet runt |
+| [Presets/LejonScalper_XAUUSD_M5.set](Presets/LejonScalper_XAUUSD_M5.set) | Guld | 270101 | **Rekommenderas, bara vardagar** (03–22 servertid, guldet är stängt på helgen) |
+| [Presets/LejonScalper_ETHUSD_M5.set](Presets/LejonScalper_ETHUSD_M5.set) | Ethereum | 270103 | Valfri. Spreaden (cirka 0,2 % på helgen) är ofta för dyr, då pausar den |
+| – | SOLUSD, LTCUSD | – | **Rekommenderas inte.** Spreaden hos Fusion är cirka 1 % av priset, det äter upp alla små vinster |
+
+**Panelen på grafen** visar på svenska: status (AKTIV eller PAUSAD), vad roboten väntar på, antal affärer idag, vinster/förluster idag, dagens resultat, spread och kostnad mot kostnadsgränsen.
+
+### Installera LejonScalper (steg för steg)
+
+1. Ladda ner filen [LejonScalperEA.mq5](https://raw.githubusercontent.com/Hevjaza/lejon-mt5/main/MQL5/Experts/LejonTrader/LejonScalperEA.mq5) (högerklicka → *Spara länk som*).
+2. I MT5 på datorn: **Fil → Öppna datamapp**. Gå in i **MQL5 → Experts → LejonTrader** och lägg filen där (bredvid LejonTraderEA.mq5).
+3. Tryck **F4** så öppnas MetaEditor. Dubbelklicka på **LejonScalperEA.mq5** till vänster (under Experts → LejonTrader).
+4. Tryck **Kompilera** högst upp (eller **F7**; på en laptop ofta **Fn + F7**). Längst ner ska det stå **0 errors**. Stäng MetaEditor.
+5. I MT5: högerklicka på **BTCUSD** i Marknadsbevakning → **Diagramfönster**. Klicka på **M5** i verktygsraden. Det ska vara en **NY** graf.
+6. Dra **LejonScalperEA** från Navigator (Expert Advisors → LejonTrader; tryck *Uppdatera* om den inte syns) till den nya grafen.
+7. Fliken **Allmänt**: bocka i **Tillåt Algo Trading**. Fliken **Indata**: tryck **Ladda** och välj `LejonScalper_BTCUSD_M5.set` (eller låt standardvärdena vara). Tryck **OK**.
+8. Gör samma sak för **XAUUSD** på en ny M5-graf med `LejonScalper_XAUUSD_M5.set`.
+9. Kolla att knappen **Algo Trading** högst upp är **grön** och att panelen *LejonScalper* syns uppe till vänster på graferna.
+
+### Jämför robotarna i januari
+
+1. Ladda ner [LejonJamfor.mq5](https://raw.githubusercontent.com/Hevjaza/lejon-mt5/main/MQL5/Scripts/LejonJamfor.mq5) och lägg den i **MQL5 → Scripts** (via **Fil → Öppna datamapp**). Öppna den i MetaEditor och tryck **Kompilera**.
+2. Dra **LejonJamfor** från Navigator → Skript till valfri graf. Välj *Från datum* (t.ex. den dag Scalper startade) och tryck **OK**.
+3. På grafen ser du för varje robot: antal affärer, vinst-%, nettoresultat (med kommission och swap), största nedgång och affärer per dag. Allt sparas även i `MQL5/Files/LejonJamfor.txt`. Skriptet handlar aldrig.
+
+> Tänk på att robotarna har olika risk per affär (LejonTrader 0,5 %, Scalper 0,25 %). Titta därför inte bara på mest vinst, utan också på *netto delat med största nedgång*. Scalping betalar spread och kommission på varje affär, så den kan förlora pengar även om den vinner ofta. Ingen vinstgaranti.
+
 ## Filer i projektet
 
 - [MQL5/Experts/LejonTrader/LejonTraderEA.mq5](MQL5/Experts/LejonTrader/LejonTraderEA.mq5) – själva roboten
-- [Presets/](Presets/) – färdiga inställningar för guld, Bitcoin och Ethereum
+- [MQL5/Experts/LejonTrader/LejonScalperEA.mq5](MQL5/Experts/LejonTrader/LejonScalperEA.mq5) – robot nr 2: snabba småaffärer (M5)
+- [MQL5/Scripts/LejonJamfor.mq5](MQL5/Scripts/LejonJamfor.mq5) – jämför LejonTrader mot LejonScalper
+- [Presets/](Presets/) – färdiga inställningar för guld, Bitcoin och Ethereum (båda robotarna)
 - [GUIDE_IPHONE.md](GUIDE_IPHONE.md) – steg för steg med en vanlig Windows-VPS, om du inte har någon dator alls
 - [Lejon Trader (webbapp)](https://hevjaza.github.io/lejon-mt5/) – gratis live-signaler i mobilen, ingen VPS
 
