@@ -1,14 +1,14 @@
 ; LejonScalper – Ethereum (ETHUSD), valfri – M5 (snabba småaffärer). Spreaden är ofta för stor på helgen.
 ; Standard MT5 .set-fil (key=value). Ladda via fliken Indata när du fäster roboten.
 ; InpEntryTF=5 betyder M5 (1 = M1). InpMode=0 betyder trend-rekyl + Bollinger-återgång.
-; Version 1.00. Testa alltid på demokonto först. Ingen vinstgaranti.
+; Version 1.10. Testa alltid på demokonto först. Ingen vinstgaranti.
 
 InpAssetMode=2
 InpMagicNumber=270103
 InpDemoOnly=true
 InpSendPush=false
 InpSlippagePoints=300
-InpMaxOpenPositions=2
+InpMaxOpenPositions=3
 InpAllowLongs=true
 InpAllowShorts=true
 InpRiskPercent=0.25
@@ -20,23 +20,23 @@ InpTpSlRatio=1.2
 InpUseBreakEven=true
 InpBreakEvenR=0.6
 InpBreakEvenBufferPts=0
-InpTimeStopMin=60
+InpTimeStopMin=45
 InpMaxLossesInRow=4
-InpPauseAfterLossesMin=30
+InpPauseAfterLossesMin=15
 InpMaxSpreadPoints=0
 InpCryptoMaxSpreadPct=0.10
 InpCommissionPerLot=0
-InpMinTargetToCost=3.5
+InpMinTargetToCost=2.5
 InpEntryTF=5
 InpMode=0
 InpFastEma=20
 InpTrendEma=50
-InpTrendSlopeBars=3
-InpPullbackAtrTol=0.15
+InpTrendSlopeBars=2
+InpPullbackAtrTol=0.30
 InpBandsPeriod=20
-InpBandsDeviation=2.0
+InpBandsDeviation=1.8
 InpAtrPeriod=14
-InpMaxAtrRatio=3.0
+InpMaxAtrRatio=4.0
 InpAtrAvgPeriod=100
 InpUseSessionFilter=false
 InpCryptoAlwaysOn=true
@@ -47,8 +47,8 @@ InpSessionEndMinute=0
 InpFridayStopHour=-1
 InpUseNewsFilter=true
 InpNewsCurrencies=USD
-InpNewsMinutesBefore=15
-InpNewsMinutesAfter=15
+InpNewsMinutesBefore=10
+InpNewsMinutesAfter=10
 InpNewsHighOnly=true
 InpNewsBlockIfNoData=true
 InpUseAiAnalyst=true

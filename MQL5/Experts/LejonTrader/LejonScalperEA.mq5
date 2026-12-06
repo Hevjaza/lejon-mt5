@@ -18,6 +18,10 @@
 //|  förlustgräns (alla Scalper-grafer tillsammans), spreadfilter,   |
 //|  nyhetsfilter, demolås. Ingen martingale, inget grid.            |
 //|                                                                  |
+//|  Version 1.10: mer aktiv än 1.00 (lösare rekyl/band, kortare     |
+//|  paus, max 3 öppna per symbol, bredare guld-session). Samma SL,  |
+//|  riskprocent, daglig förlustgräns och demolås.                   |
+//|                                                                  |
 //|  Egna magiska nummer (2701xx) => krockar inte med LejonTrader    |
 //|  (2601xx). Varje robot sköter bara sina egna affärer.            |
 //|                                                                  |
@@ -27,8 +31,8 @@
 //+------------------------------------------------------------------+
 #property copyright   "Lejon / Hevar (Hevjaza)"
 #property link        "https://github.com/Hevjaza/lejon-mt5"
-#property version     "1.00"
-#property description "LejonScalper: många små affärer (M1/M5) med kostnadsfilter. Ingen vinstgaranti. Testa på demokonto först."
+#property version     "1.10"
+#property description "LejonScalper 1.10: mer aktiv M1/M5-scalper med kostnadsfilter och SL på varje affär. Ingen vinstgaranti. Testa på demokonto först."
 
 #include <Trade\Trade.mqh>
 #include <Trade\PositionInfo.mqh>
@@ -56,7 +60,7 @@ input long   InpMagicNumber        = 270101; // Magiskt nummer (2701xx = Scalper
 input bool   InpDemoOnly           = true;   // Handla bara på demokonto (rekommenderas)
 input bool   InpSendPush           = false;  // Skicka push-notiser till iPhone (många affärer = många notiser)
 input int    InpSlippagePoints     = 30;     // Max avvikelse i punkter vid order
-input int    InpMaxOpenPositions   = 2;      // Max öppna affärer på denna symbol
+input int    InpMaxOpenPositions   = 3;      // Max öppna affärer på denna symbol (hård gräns 3)
 input bool   InpAllowLongs         = true;   // Tillåt köp
 input bool   InpAllowShorts        = true;   // Tillåt sälj
 
@@ -71,16 +75,16 @@ input double InpTpSlRatio          = 1.2;    // Take-profit = X × stop-loss (1.
 input bool   InpUseBreakEven       = true;   // Flytta stopp till ingång (plus kommission) vid +R
 input double InpBreakEvenR         = 0.6;    // Aktivera break-even vid så många R
 input int    InpBreakEvenBufferPts = 0;      // Extra buffert i punkter vid break-even
-input int    InpTimeStopMin        = 60;     // Tidsstopp: stäng affären efter så många minuter (0 = av)
+input int    InpTimeStopMin        = 45;     // Tidsstopp: stäng affären efter så många minuter (0 = av)
 input int    InpMaxLossesInRow     = 4;      // Förluster i rad innan kort paus (0 = av)
-input int    InpPauseAfterLossesMin = 30;    // Pausens längd i minuter
+input int    InpPauseAfterLossesMin = 15;    // Pausens längd i minuter
 
 //--- ===================== KOSTNADER =====================
 input group "=== Kostnadsfilter (spread + kommission) ==="
-input int    InpMaxSpreadPoints    = 40;     // Max spread i punkter (0 = av; används inte för krypto om %-gräns är satt)
-input double InpCryptoMaxSpreadPct = 0.06;   // Krypto: max spread i % av priset (0 = av)
+input int    InpMaxSpreadPoints    = 50;     // Max spread i punkter (0 = av; används inte för krypto om %-gräns är satt)
+input double InpCryptoMaxSpreadPct = 0.08;   // Krypto: max spread i % av priset (0 = av)
 input double InpCommissionPerLot   = 2.25;   // Kommission per sida per lot (kontovaluta, 0 = ingen)
-input double InpMinTargetToCost    = 3.5;    // Vinstmålet måste vara minst X × (spread + kommission)
+input double InpMinTargetToCost    = 2.5;    // Vinstmålet måste vara minst X × (spread + kommission)
 
 //--- ===================== STRATEGI =====================
 input group "=== Strategi ==="
@@ -88,30 +92,30 @@ input ENUM_TIMEFRAMES InpEntryTF   = PERIOD_M5;  // Tidsram för signaler (M1 el
 input ENUM_SCALP_MODE InpMode      = SCALP_BOTH; // Vilka lägen roboten handlar
 input int    InpFastEma            = 20;     // Snabb EMA (rekylnivå)
 input int    InpTrendEma           = 50;     // Trend-EMA
-input int    InpTrendSlopeBars     = 3;      // Trend-EMA ska luta över så många ljus
-input double InpPullbackAtrTol     = 0.15;   // Hur nära EMA räknas som rekyl (× ATR)
+input int    InpTrendSlopeBars     = 2;      // Trend-EMA ska luta över så många ljus
+input double InpPullbackAtrTol     = 0.30;   // Hur nära EMA räknas som rekyl (× ATR)
 input int    InpBandsPeriod        = 20;     // Bollinger-period
-input double InpBandsDeviation     = 2.0;    // Bollinger-avvikelse
+input double InpBandsDeviation     = 1.8;    // Bollinger-avvikelse
 input int    InpAtrPeriod          = 14;     // ATR-period
-input double InpMaxAtrRatio        = 3.0;    // Handla inte om ATR > X × snitt-ATR (0 = av)
+input double InpMaxAtrRatio        = 4.0;    // Handla inte om ATR > X × snitt-ATR (0 = av)
 input int    InpAtrAvgPeriod       = 100;    // Antal ljus för snitt-ATR
 
 //--- ===================== SESSION =====================
 input group "=== Handelstider (serverns klocka) ==="
 input bool   InpUseSessionFilter   = true;   // Använd tidsfilter (gäller guld; krypto styrs nedan)
 input bool   InpCryptoAlwaysOn     = true;   // Krypto: handla dygnet runt inkl. helg
-input int    InpSessionStartHour   = 3;      // Start timme (0-23)
+input int    InpSessionStartHour   = 1;      // Start timme (0-23)
 input int    InpSessionStartMinute = 0;      // Start minut (0-59)
-input int    InpSessionEndHour     = 22;     // Slut timme (0-23)
+input int    InpSessionEndHour     = 23;     // Slut timme (0-23)
 input int    InpSessionEndMinute   = 0;      // Slut minut (0-59)
-input int    InpFridayStopHour     = 21;     // Inga nya affärer fredag från denna timme (-1 = av)
+input int    InpFridayStopHour     = 22;     // Inga nya affärer fredag från denna timme (-1 = av)
 
 //--- ===================== NYHETER =====================
 input group "=== Nyhetsfilter (MT5:s ekonomiska kalender) ==="
 input bool   InpUseNewsFilter      = true;   // Pausa runt viktiga nyheter
 input string InpNewsCurrencies     = "USD";  // Valutor att bevaka, kommaseparerat (t.ex. USD,EUR)
-input int    InpNewsMinutesBefore  = 15;     // Minuter före nyheten utan nya affärer
-input int    InpNewsMinutesAfter   = 15;     // Minuter efter nyheten utan nya affärer
+input int    InpNewsMinutesBefore  = 10;     // Minuter före nyheten utan nya affärer
+input int    InpNewsMinutesAfter   = 10;     // Minuter efter nyheten utan nya affärer
 input bool   InpNewsHighOnly       = true;   // Bara hög viktighet (av = även medel)
 input bool   InpNewsBlockIfNoData  = true;   // Pausa om kalendern inte svarar (säkrast)
 
@@ -168,6 +172,7 @@ ulong    g_lastStatsMs     = 0;
 //--- riskgränser (klampas i OnInit)
 double   g_riskPercent     = 0.25;
 double   g_dailyMaxLossPct = 3.0;
+int      g_maxOpenPositions = 3;
 
 const string EA_NAME = "LejonScalper";
 
@@ -1053,9 +1058,9 @@ bool CanOpenNewTrade(string &reason)
       return false;
    }
    int buys = 0, sells = 0;
-   if(CountOurPositions(buys, sells) >= InpMaxOpenPositions)
+   if(CountOurPositions(buys, sells) >= g_maxOpenPositions)
    {
-      reason = "max antal affärer är redan öppna (" + IntegerToString(InpMaxOpenPositions) + ")";
+      reason = "max antal affärer är redan öppna (" + IntegerToString(g_maxOpenPositions) + ")";
       return false;
    }
    if(InpMaxTradesPerDay > 0 && g_tradesToday >= InpMaxTradesPerDay)
@@ -1640,7 +1645,7 @@ void UpdateChartComment()
       + "Risk per affär: " + SvNum(g_riskPercent, 2) + " % | SL " + SvNum(InpSlAtrMult, 1) + " × ATR, TP "
       + SvNum(InpTpSlRatio, 1) + " × SL"
       + (InpTimeStopMin > 0 ? " | tidsstopp " + IntegerToString(InpTimeStopMin) + " min" : "") + "\n"
-      + "Öppna affärer: " + IntegerToString(openPos) + " / " + IntegerToString(InpMaxOpenPositions) + "\n"
+      + "Öppna affärer: " + IntegerToString(openPos) + " / " + IntegerToString(g_maxOpenPositions) + "\n"
       + "Nyhetsfilter: " + g_newsText + "\n"
       + g_ai.PanelText() + "\n"
       + (g_isHedging ? "" : "OBS: nettokonto – kör inte två robotar på samma symbol!\n")
@@ -1684,6 +1689,12 @@ int OnInit()
    {
       Print(EA_NAME, ": Max öppna affärer måste vara minst 1.");
       return(INIT_PARAMETERS_INCORRECT);
+   }
+   g_maxOpenPositions = InpMaxOpenPositions;
+   if(g_maxOpenPositions > 3)
+   {
+      g_maxOpenPositions = 3;
+      Print(EA_NAME, ": Max öppna affärer klampad till 3 (säkerhetsgräns).");
    }
    if(InpFastEma < 2 || InpTrendEma <= InpFastEma || InpBandsPeriod < 2 || InpBandsDeviation <= 0.0 ||
       InpAtrPeriod < 1 || InpTrendSlopeBars < 1)
@@ -1766,7 +1777,7 @@ int OnInit()
    g_lastBarTime = iTime(_Symbol, InpEntryTF, 0);
    g_waitReason  = "startad – väntar på nästa stängda ljus";
 
-   PrintFormat("%s 1.00 startad på %s | %s | signaler %s | EMA %d/%d BB %d/%.1f ATR %d | risk %.2f %% | daglig gräns %.2f %% | magic %I64d",
+   PrintFormat("%s 1.10 startad på %s | %s | signaler %s | EMA %d/%d BB %d/%.1f ATR %d | risk %.2f %% | daglig gräns %.2f %% | magic %I64d",
                EA_NAME, _Symbol, g_isCrypto ? "KRYPTO" : "GULD/ÖVRIGT", TfText(InpEntryTF),
                InpFastEma, InpTrendEma, InpBandsPeriod, InpBandsDeviation, InpAtrPeriod,
                g_riskPercent, g_dailyMaxLossPct, InpMagicNumber);

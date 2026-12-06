@@ -92,18 +92,18 @@ En gratis "AI-analytiker" läser nyhetsrubriker var 15:e minut och ger roboten e
 
 > AI-analytikern är ett nyhetsfilter, inte en kristallkula. Rubriker kan vara fel eller sena. Ingen vinstgaranti.
 
-## LejonScalper 1.00 – många små affärer (ny robot nr 2)
+## LejonScalper 1.10 – många små affärer (robot nr 2, mer aktiv)
 
-LejonScalper är en **andra robot** som handlar mycket oftare än LejonTrader: många små affärer per dag på 5-minutersgrafer (M5) i stället för få stora på 15 minuter. Tanken är att köra båda på **demokontot fram till slutet av januari 2027**, jämföra dem med skriptet *LejonJamfor* och sedan välja den bästa innan du går över till riktiga pengar.
+LejonScalper är en **andra robot** som handlar mycket oftare än LejonTrader: många små affärer per dag på 5-minutersgrafer (M5) i stället för få stora på 15 minuter. **Version 1.10** tar fler affärer än 1.00 (lösare rekyl och band, kortare paus, max 3 öppna per symbol, bredare guld-session) men behåller stop-loss, riskprocent, daglig förlustgräns och demolås. Tanken är att köra båda på **demokontot fram till slutet av januari 2027**, jämföra dem med skriptet *LejonJamfor* och sedan välja den bästa innan du går över till riktiga pengar.
 
 **Så handlar den (kort):**
 
 1. **Trend-rekyl:** när den snabba linjen (EMA 20) ligger över trendlinjen (EMA 50) och trendlinjen pekar uppåt, köper den när priset har nuddat EMA 20 och ljuset stänger grönt ovanför. Tvärtom för sälj.
 2. **Sidledes marknad:** när det inte finns någon trend handlar den studsar mot Bollinger-banden: priset sticker utanför bandet och stänger tillbaka innanför, och då tar roboten en affär tillbaka mot mitten.
-3. **Kostnadsfilter:** innan varje affär räknar den ut vinstmålet (från ATR) och jämför med kostnaden (spread + kommission). Målet måste vara minst **3,5 gånger kostnaden**. Annars står den över och skriver *"för dyrt nu"* i panelen.
-4. **Skydd på varje affär:** stop-loss 1,0 × ATR, take-profit 1,2 × stop-loss, break-even vid +0,6 R (stoppet flyttas till ingång plus kommission), och **tidsstopp**: affären stängs efter 60 minuter om den inte har nått målet.
+3. **Kostnadsfilter:** innan varje affär räknar den ut vinstmålet (från ATR) och jämför med kostnaden (spread + kommission). Målet måste vara minst **2,5 gånger kostnaden**. Annars står den över och skriver *"för dyrt nu"* i panelen.
+4. **Skydd på varje affär:** stop-loss 1,0 × ATR, take-profit 1,2 × stop-loss, break-even vid +0,6 R (stoppet flyttas till ingång plus kommission), och **tidsstopp**: affären stängs efter 45 minuter om den inte har nått målet.
 
-**Bromsar (standard):** 0,25 % risk per affär (cirka 25 € på 10 000 €), max 2 öppna affärer per symbol, **daglig förlustgräns 3 %** för alla Scalper-grafer tillsammans, max 100 affärer per dag och graf, 30 minuters paus efter 4 förluster i rad, spreadfilter (krypto max 0,06 % av priset), nyhetsfilter (15 min före/efter viktiga USA-nyheter), tidsfilter för guld och demolås. AI-analytikern fungerar precis som i LejonTrader (RÖD = paus).
+**Bromsar (standard):** 0,25 % risk per affär (cirka 25 € på 10 000 €), max 3 öppna affärer per symbol (hård gräns), **daglig förlustgräns 3 %** för alla Scalper-grafer tillsammans, max 100 affärer per dag och graf, 15 minuters paus efter 4 förluster i rad, spreadfilter (krypto max 0,08 % av priset, guld max 50 punkter), nyhetsfilter (10 min före/efter viktiga USA-nyheter), tidsfilter för guld (01–23 servertid, inga nya affärer fredag från 22) och demolås. Ingen martingale och inget grid. AI-analytikern fungerar precis som i LejonTrader (RÖD = paus).
 
 **Krockar den med LejonTrader?** Nej. LejonScalper använder egna magiska nummer (**2701xx**) och LejonTrader använder **2601xx**. Varje robot rör bara sina egna affärer, även på samma symbol (ditt Fusion-konto är ett hedge-konto). Lägg Scalper på **nya grafer**, inte på de grafer där LejonTrader redan sitter (en graf kan bara ha en robot).
 
@@ -112,7 +112,7 @@ LejonScalper är en **andra robot** som handlar mycket oftare än LejonTrader: m
 | Fil | Symbol | Magiskt nummer | Rekommendation |
 |---|---|---|---|
 | [Presets/LejonScalper_BTCUSD_M5.set](Presets/LejonScalper_BTCUSD_M5.set) | Bitcoin | 270102 | **Rekommenderas.** Spread cirka 0,03 %, dygnet runt |
-| [Presets/LejonScalper_XAUUSD_M5.set](Presets/LejonScalper_XAUUSD_M5.set) | Guld | 270101 | **Rekommenderas, bara vardagar** (03–22 servertid, guldet är stängt på helgen) |
+| [Presets/LejonScalper_XAUUSD_M5.set](Presets/LejonScalper_XAUUSD_M5.set) | Guld | 270101 | **Rekommenderas, bara vardagar** (01–23 servertid, guldet är stängt på helgen) |
 | [Presets/LejonScalper_ETHUSD_M5.set](Presets/LejonScalper_ETHUSD_M5.set) | Ethereum | 270103 | Valfri. Spreaden (cirka 0,2 % på helgen) är ofta för dyr, då pausar den |
 | – | SOLUSD, LTCUSD | – | **Rekommenderas inte.** Spreaden hos Fusion är cirka 1 % av priset, det äter upp alla små vinster |
 
