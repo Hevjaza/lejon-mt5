@@ -1,0 +1,56 @@
+; LejonMulti AKTIV – mer aktiv testversion (fler signaler) – M15, endast demokonto
+; Samma risk som Basket: 0,25 % per affär och 3 % dagsgräns. Eget magiskt nummer 280102,
+; så den kan köras samtidigt som Basket (280101) på en annan graf, med egna gränser och egen dagsstart.
+; Ändrat mot Basket: Donchian 10, lutning 1 ljus, signalfönster 14 min, vila 1 ljus, max 10 öppna,
+; max 50 affärer/dag, större utbrottsljus (4×ATR) och avstånd till EMA (5×ATR), spread 15 % av ATR, ingen fredagsstopp.
+; Version 1.00. Fler affärer betyder också fler förluster och mer kommission. Ingen vinstgaranti.
+
+InpSymbols=XAUUSD,XPTUSD,GER40,NAS100,EURGBP,NZDUSD,USDSGD,BTCUSD,DOGEUSD,ADAUSD
+InpSymbolSuffix=
+InpMagicNumber=280102
+InpDemoOnly=true
+InpSlippagePoints=50
+InpAllowLongs=true
+InpAllowShorts=true
+PushNotify=true
+InpShowPanel=true
+InpDrawArrows=true
+InpPanelFontSize=9
+InpRiskPercent=0.25
+InpDailyMaxLossPct=3.0
+InpCloseOnDailyLimit=true
+InpMaxOpenTotal=10
+InpMaxTradesPerDay=50
+InpSlAtrMult=2.0
+InpTpAtrMult=3.0
+InpUseBreakEven=true
+InpBreakEvenR=1.0
+InpBreakEvenLockR=0.1
+InpUseTrailing=true
+InpTrailStartR=1.5
+InpTrailAtrMult=2.0
+InpCooldownBars=1
+InpCommissionPerLot=2.25
+InpSignalTF=15
+InpFastEma=50
+InpSlowEma=200
+InpSlopeBars=1
+InpDonchianBars=10
+InpBreakoutAtrBuffer=0.0
+InpAtrPeriod=14
+InpAtrAvgPeriod=100
+InpMaxAtrRatio=3.0
+InpMaxSignalBarAtr=4.0
+InpMaxDistEmaAtr=5.0
+InpEntryWindowMin=14
+InpMaxSpreadAtrPct=15.0
+InpMaxSpreadPoints=0
+InpUseMarketHours=true
+InpMaxTickAgeSec=600
+InpAvoidRollover=true
+InpRolloverStartHour=23
+InpRolloverStartMin=45
+InpRolloverEndHour=1
+InpRolloverEndMin=15
+InpFridayStopHour=-1
+InpCryptoWeekend=true
