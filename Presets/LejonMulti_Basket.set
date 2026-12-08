@@ -1,0 +1,55 @@
+; LejonMulti – en robot, en graf, hela korgen (metaller, index, valutor, krypto) – M15
+; Standard MT5 .set-fil (key=value). Ladda via fliken Indata när du fäster roboten.
+; Fäst på EN graf (t.ex. EURUSD M15). Roboten handlar alla symboler i InpSymbols själv.
+; InpSignalTF=15 betyder M15. Saknas en symbol hos mäklaren hoppas den över (syns som SAKNAS i panelen).
+; Version 1.00. Testa alltid på demokonto först. Ingen vinstgaranti.
+
+InpSymbols=XAUUSD,XPTUSD,GER40,NAS100,EURGBP,NZDUSD,USDSGD,BTCUSD,DOGEUSD,ADAUSD
+InpSymbolSuffix=
+InpMagicNumber=280101
+InpDemoOnly=true
+InpSlippagePoints=50
+InpAllowLongs=true
+InpAllowShorts=true
+PushNotify=true
+InpShowPanel=true
+InpDrawArrows=true
+InpPanelFontSize=9
+InpRiskPercent=0.25
+InpDailyMaxLossPct=3.0
+InpCloseOnDailyLimit=true
+InpMaxOpenTotal=6
+InpMaxTradesPerDay=20
+InpSlAtrMult=2.0
+InpTpAtrMult=3.0
+InpUseBreakEven=true
+InpBreakEvenR=1.0
+InpBreakEvenLockR=0.1
+InpUseTrailing=true
+InpTrailStartR=1.5
+InpTrailAtrMult=2.0
+InpCooldownBars=4
+InpCommissionPerLot=2.25
+InpSignalTF=15
+InpFastEma=50
+InpSlowEma=200
+InpSlopeBars=3
+InpDonchianBars=20
+InpBreakoutAtrBuffer=0.0
+InpAtrPeriod=14
+InpAtrAvgPeriod=100
+InpMaxAtrRatio=3.0
+InpMaxSignalBarAtr=2.5
+InpMaxDistEmaAtr=3.0
+InpEntryWindowMin=5
+InpMaxSpreadAtrPct=10.0
+InpMaxSpreadPoints=0
+InpUseMarketHours=true
+InpMaxTickAgeSec=600
+InpAvoidRollover=true
+InpRolloverStartHour=23
+InpRolloverStartMin=45
+InpRolloverEndHour=1
+InpRolloverEndMin=15
+InpFridayStopHour=21
+InpCryptoWeekend=true

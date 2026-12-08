@@ -6,6 +6,8 @@ Roboten är gjord för Hevar / Lejon. Den är öppen, enkel att förstå och **p
 
 > **Viktigt:** Det här är inte finansiell rådgivning. Ingen robot kan garantera vinst. CFD:er och hävstång innebär **hög risk att förlora pengar**, ibland snabbt. Testa alltid på ett **demokonto** (låtsaspengar) i minst 2–4 veckor först. Spela aldrig med pengar du inte har råd att förlora.
 
+**Nytt: LejonMulti** – en robot på en graf som handlar en hel korg (guld, index, valutor, krypto). Guide: [docs/LejonMulti_SV.md](docs/LejonMulti_SV.md).
+
 **Kör den från bara iPhone?** Läs den här guiden: [GUIDE_IPHONE.md](GUIDE_IPHONE.md).
 
 **Ingen VPS och 0 kr?** Öppna den gratis iPhone-appen [Lejon Trader](https://hevjaza.github.io/lejon-mt5/) – den följer samma strategi live för guld, Bitcoin och Ethereum och ger insteg, Stop Loss och Take Profit som du själv lägger in i MetaTrader 5-appen. Guldpriset visas via PAXG/USD (en token som följer guld) och kan skilja sig något från din XAUUSD hos Fusion; kolla alltid kursen i MT5.
