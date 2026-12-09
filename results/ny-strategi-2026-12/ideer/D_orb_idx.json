@@ -1,0 +1,19 @@
+{
+ "idea": "D_orb_idx",
+ "edge": "Utbrott ur f\u00f6rsta halvtimmens intervall p\u00e5 index forts\u00e4tter ofta under dagen (intradagsmomentum efter \u00f6ppning).",
+ "timeframe": "15min",
+ "symbols": "NAS100,SPX500,GER40",
+ "center": {
+  "rng": 30,
+  "tpm": 2.0
+ },
+ "IS": {
+  "net_pct": -5.384551656496095,
+  "maxdd_pct": 18.845950004062605,
+  "pf": 0.9900805014090303,
+  "trades": 3598,
+  "winrate": 38.771539744302395,
+  "avg_r": -0.0027718049629477494
+ },
+ "died": "G1"
+}

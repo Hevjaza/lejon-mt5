@@ -1,0 +1,19 @@
+{
+ "idea": "G_turn_of_month",
+ "edge": "Pensions- och l\u00f6nepengar fl\u00f6dar in i aktier kring m\u00e5nadsskiftet (m\u00e5nadsskifteseffekten).",
+ "timeframe": "1D",
+ "symbols": "NAS100,SPX500,GER40",
+ "center": {
+  "before": 2,
+  "after": 3
+ },
+ "IS": {
+  "net_pct": -1.9057226383246584,
+  "maxdd_pct": 3.342504361999014,
+  "pf": 0.815221258805375,
+  "trades": 174,
+  "winrate": 49.42528735632184,
+  "avg_r": -0.020744949396357553
+ },
+ "died": "G1"
+}

@@ -1,0 +1,19 @@
+{
+ "idea": "C_overnight",
+ "edge": "Aktieindex har historiskt tj\u00e4nat mest \u00f6ver natten (riskpremie f\u00f6r att b\u00e4ra risk n\u00e4r b\u00f6rsen \u00e4r st\u00e4ngd).",
+ "timeframe": "15min",
+ "symbols": "NAS100,SPX500,GER40",
+ "center": {
+  "pre": 30,
+  "post": 30
+ },
+ "IS": {
+  "net_pct": 9.016249568956503,
+  "maxdd_pct": 6.363490874767224,
+  "pf": 1.0684939483922902,
+  "trades": 2758,
+  "winrate": 53.33575054387237,
+  "avg_r": 0.024258912742008476
+ },
+ "died": "G1"
+}

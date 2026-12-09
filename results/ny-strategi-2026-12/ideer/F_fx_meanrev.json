@@ -1,0 +1,20 @@
+{
+ "idea": "F_fx_meanrev",
+ "edge": "Valutapar utan trend (l\u00e5g effektivitetskvot) tenderar att \u00e5terg\u00e5 till medelv\u00e4rdet efter \u00f6verdrivna r\u00f6relser.",
+ "timeframe": "1h",
+ "symbols": "EURGBP,NZDUSD,USDSGD,EURUSD,GBPUSD,AUDUSD,USDCAD,USDJPY",
+ "center": {
+  "n": 50,
+  "z": 2.0,
+  "er_max": 0.3
+ },
+ "IS": {
+  "net_pct": -68.27659538696793,
+  "maxdd_pct": 69.76241474450255,
+  "pf": 0.8132720416339279,
+  "trades": 5064,
+  "winrate": 48.81516587677725,
+  "avg_r": -0.06880101692924645
+ },
+ "died": "G1"
+}

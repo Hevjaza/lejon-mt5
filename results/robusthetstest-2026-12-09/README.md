@@ -71,3 +71,8 @@ p ≈ 0,99: de riktiga signalerna är **sämre** än slump.
 * Rådata laddas ner igen med skripten (inte incheckad).
 
 Inte finansiell rådgivning. Historiska tester garanterar inget.
+
+## Tillägg (samma dag)
+GER40-datan från HistData före 2023-12-01 visade sig ligga på Euro Stoxx 50-nivå. Omkörning med rättad (omskalad) data:
+Normal IS −63,3 % (PF 0,84, 5 242 affärer), Aktiv IS −97,5 % (PF 0,84, 18 628 affärer); OOS oförändrat. Slutsatsen gäller fortfarande.
+Se `../ny-strategi-2026-12/`.

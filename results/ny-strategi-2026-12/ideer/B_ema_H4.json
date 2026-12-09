@@ -1,0 +1,19 @@
+{
+ "idea": "B_ema_H4",
+ "edge": "Samma trendpremie p\u00e5 H4 med glidande medel \u2013 f\u00e5ngar trender p\u00e5 n\u00e5gra dagar till veckor.",
+ "timeframe": "4h",
+ "symbols": "XAUUSD,XAGUSD,GER40,NAS100,SPX500,EURGBP,NZDUSD,USDSGD,EURUSD,GBPUSD,AUDUSD,USDCAD,USDJPY,BTCUSD,DOGEUSD,ADAUSD",
+ "center": {
+  "fast": 20,
+  "slow": 100
+ },
+ "IS": {
+  "net_pct": 32.66544920177545,
+  "maxdd_pct": 22.002288006440832,
+  "pf": 1.1029678269602572,
+  "trades": 1626,
+  "winrate": 25.830258302583026,
+  "avg_r": 0.1515490629084171
+ },
+ "died": "G1"
+}

@@ -1,0 +1,4 @@
+Normal IS {'net_pct': -63.29, 'maxdd_pct': 65.29, 'pf': 0.84, 'trades': 5242.0, 'winrate': 46.83, 'avg_r': -0.06}
+Normal OOS {'net_pct': -17.69, 'maxdd_pct': 20.92, 'pf': 0.86, 'trades': 1053.0, 'winrate': 46.44, 'avg_r': -0.06}
+Aktiv IS {'net_pct': -97.5, 'maxdd_pct': 97.66, 'pf': 0.84, 'trades': 18628.0, 'winrate': 46.56, 'avg_r': -0.06}
+Aktiv OOS {'net_pct': -39.05, 'maxdd_pct': 43.17, 'pf': 0.89, 'trades': 3481.0, 'winrate': 47.63, 'avg_r': -0.04}

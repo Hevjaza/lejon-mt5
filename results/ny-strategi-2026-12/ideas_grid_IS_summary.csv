@@ -1,0 +1,11 @@
+idea,kombinationer,andel_PF_over_1,andel_klarar_G1,median_PF,max_PF
+A_tsmom_D1,15,0.0,0.0,0.74,0.95
+B_ema_H4,9,0.67,0.0,1.04,1.12
+C_overnight,9,1.0,0.0,1.05,1.07
+D_orb_idx,9,0.44,0.0,0.99,1.05
+E_london,9,0.0,0.0,0.93,0.96
+F_fx_meanrev,27,0.0,0.0,0.81,0.87
+G_turn_of_month,9,0.22,0.0,0.9,1.06
+H_rsi2_idx,9,1.0,0.67,1.46,1.64
+I_crypto_trend,9,1.0,1.0,2.47,2.69
+J_tsmom_slow_D1,9,0.0,0.0,0.65,0.82

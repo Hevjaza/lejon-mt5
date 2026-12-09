@@ -1,0 +1,19 @@
+{
+ "idea": "A_tsmom_D1",
+ "edge": "Tidsseriemomentum: marknader som g\u00e5tt upp/ned i veckor tenderar att forts\u00e4tta (dokumenterat \u00f6ver alla tillg\u00e5ngsslag).",
+ "timeframe": "1D",
+ "symbols": "XAUUSD,XAGUSD,XPTUSD,GER40,NAS100,SPX500,EURGBP,NZDUSD,USDSGD,EURUSD,GBPUSD,AUDUSD,USDCAD,USDJPY,BTCUSD,DOGEUSD,ADAUSD",
+ "center": {
+  "N": 55,
+  "trail": 3.0
+ },
+ "IS": {
+  "net_pct": -7.66250868081777,
+  "maxdd_pct": 13.603677285647494,
+  "pf": 0.827513687544649,
+  "trades": 494,
+  "winrate": 32.79352226720648,
+  "avg_r": -0.023737183015210255
+ },
+ "died": "G1"
+}

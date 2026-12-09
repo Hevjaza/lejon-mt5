@@ -1,0 +1,19 @@
+{
+ "idea": "E_london",
+ "edge": "Londons \u00f6ppning bryter ofta ut ur det lugna asiatiska intervallet och forts\u00e4tter i den riktningen.",
+ "timeframe": "15min",
+ "symbols": "XAUUSD,XAGUSD,EURUSD,GBPUSD",
+ "center": {
+  "r_end": 600,
+  "tpm": 1.5
+ },
+ "IS": {
+  "net_pct": -25.51387629218724,
+  "maxdd_pct": 33.74349654042716,
+  "pf": 0.94515713766165,
+  "trades": 4344,
+  "winrate": 43.0939226519337,
+  "avg_r": -0.013461878423207013
+ },
+ "died": "G1"
+}
