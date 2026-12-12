@@ -1,0 +1,18 @@
+{
+  "updated_utc": "2026-12-12T17:30:06Z",
+  "asset": "gold",
+  "bias": "neutral",
+  "light": "yellow",
+  "score": -0.01,
+  "confidence": 0.01,
+  "headlines_used": 80,
+  "top_headlines": [
+    "Gold bounces off one-week low as dollar, treasury yields slip",
+    "Gold Falls 1.7% Globally in a Week; Local Gap Nears EGP 300",
+    "Forget the Safe Haven: Gold Producers Are Pitching Cash for 2027",
+    "Gold falls by 15%: Biggest fall since 2013; what should investors do in 2027?",
+    "Gold Survey Shows Wall Street Split After Fed Rate Hike"
+  ],
+  "reason_sv": "Nyheterna är blandade, ingen tydlig riktning.",
+  "version": "2.0"
+}

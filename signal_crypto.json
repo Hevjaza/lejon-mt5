@@ -1,0 +1,18 @@
+{
+  "updated_utc": "2026-12-12T17:30:06Z",
+  "asset": "crypto",
+  "bias": "neutral",
+  "light": "yellow",
+  "score": -0.01,
+  "confidence": 0.01,
+  "headlines_used": 80,
+  "top_headlines": [
+    "Bitcoin Price Prediction: BTC Could Rally to $60K as ETF Inflows Turn Positive",
+    "Bitcoin Looks Like A 'Nothing Burger,' Says Analyst After BTC ETF Inflows End Six-Week Outflow Streak",
+    "Scaramucci says Bitcoin sell-off could reach low $30K: Bloomberg",
+    "Bitcoin falls below $47,000 after Fed rate hike as SEC proposes crypto custody rules",
+    "Bitcoin falls nearly 7.5% in a week as death cross puts $37,500 in focus"
+  ],
+  "reason_sv": "Nyheterna är blandade, ingen tydlig riktning.",
+  "version": "2.0"
+}
