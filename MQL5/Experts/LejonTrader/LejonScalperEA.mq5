@@ -31,7 +31,7 @@
 //+------------------------------------------------------------------+
 #property copyright   "Lejon / Hevar (Hevjaza)"
 #property link        "https://github.com/Hevjaza/lejon-mt5"
-#property version     "1.10"
+#property version     "1.11"
 #property description "LejonScalper 1.10: mer aktiv M1/M5-scalper med kostnadsfilter och SL på varje affär. Ingen vinstgaranti. Testa på demokonto först."
 
 #include <Trade\Trade.mqh>
@@ -67,6 +67,9 @@ input bool   InpAllowShorts        = true;   // Tillåt sälj
 //--- ===================== RISK =====================
 input group "=== Risk och affärshantering ==="
 input double InpRiskPercent        = 0.25;   // Risk per affär (% av kontot)
+input bool   InpUseRiskLots        = false;  // Lot från risk-% (av = fast lot nedan; rekommenderas AV)
+input double InpFixedLots          = 0.01;   // Fast lotstorlek (standard 0,01)
+input double InpMaxLots            = 0.02;   // Max lot (normalt 0,02). Spärr: aldrig över 0,03 oavsett inställning
 input double InpDailyMaxLossPct    = 3.0;    // Daglig förlustgräns (% av morgonens kapital, alla Scalper-grafer)
 input bool   InpCloseOnDailyLimit  = true;   // Stäng robotens affärer när dagsgränsen nås
 input int    InpMaxTradesPerDay    = 100;    // Max nya affärer per dag på denna graf (0 = obegränsat)
@@ -1082,6 +1085,25 @@ bool CanOpenNewTrade(string &reason)
 }
 
 //+------------------------------------------------------------------+
+//| Lotspärr: standard 0,01, max 0,02, HÅRT TAK 0,03 (kan inte ändras)|
+//+------------------------------------------------------------------+
+#define LEJON_HARD_MAX_LOTS 0.03
+double LejonCapLots(double lots, const double minLot, const double stepLot)
+{
+   if(stepLot <= 0.0 || lots <= 0.0)
+      return 0.0;
+   if(minLot > LEJON_HARD_MAX_LOTS + 1.0e-9)
+      return 0.0;                                   // symbolens minsta lot är över taket => ingen affär
+   double cap = MathMin(MathMax(InpMaxLots, 0.0), LEJON_HARD_MAX_LOTS);
+   if(lots > cap)
+      lots = cap;
+   lots = MathFloor(lots / stepLot + 1.0e-9) * stepLot;   // avrunda NEDÅT till lotsteget
+   if(lots > LEJON_HARD_MAX_LOTS + 1.0e-9 || lots < minLot - 1.0e-12)
+      return 0.0;
+   return lots;
+}
+
+//+------------------------------------------------------------------+
 //| Lotstorlek från risk (inkl. kommission) och SL-avstånd            |
 //+------------------------------------------------------------------+
 double CalcLots(const ENUM_ORDER_TYPE type, const double entry, const double sl)
@@ -1112,7 +1134,7 @@ double CalcLots(const ENUM_ORDER_TYPE type, const double entry, const double sl)
    if(lossPerLot <= 0.0)
       return 0.0;
 
-   double lots    = riskMoney / lossPerLot;
+   double lots    = (InpUseRiskLots ? riskMoney / lossPerLot : InpFixedLots);
    double minLot  = SymbolInfoDouble(_Symbol, SYMBOL_VOLUME_MIN);
    double maxLot  = SymbolInfoDouble(_Symbol, SYMBOL_VOLUME_MAX);
    double stepLot = SymbolInfoDouble(_Symbol, SYMBOL_VOLUME_STEP);
@@ -1124,6 +1146,12 @@ double CalcLots(const ENUM_ORDER_TYPE type, const double entry, const double sl)
    lots = MathFloor(lots / stepLot + 1.0e-12) * stepLot;
    if(maxLot > 0.0 && lots > maxLot)
       lots = maxLot;
+   lots = LejonCapLots(lots, minLot, stepLot);   // spärr 0,01/0,02/0,03
+   if(lots <= 0.0)
+   {
+      PrintFormat("%s: hoppar över – lotspärren (max %.2f, tak 0,03) eller minsta lot %.2f", EA_NAME, MathMin(InpMaxLots, LEJON_HARD_MAX_LOTS), minLot);
+      return 0.0;
+   }
 
    if(lots < minLot - 1.0e-12)
    {
@@ -1141,7 +1169,8 @@ double CalcLots(const ENUM_ORDER_TYPE type, const double entry, const double sl)
          return 0.0;
       }
    }
-   return NormalizeDouble(lots, VolumeDigits(stepLot));
+   const double outLots = NormalizeDouble(lots, VolumeDigits(stepLot));
+   return (outLots > LEJON_HARD_MAX_LOTS + 1.0e-9 ? 0.0 : outLots);   // sista spärr
 }
 
 //+------------------------------------------------------------------+
@@ -1777,7 +1806,7 @@ int OnInit()
    g_lastBarTime = iTime(_Symbol, InpEntryTF, 0);
    g_waitReason  = "startad – väntar på nästa stängda ljus";
 
-   PrintFormat("%s 1.10 startad på %s | %s | signaler %s | EMA %d/%d BB %d/%.1f ATR %d | risk %.2f %% | daglig gräns %.2f %% | magic %I64d",
+   PrintFormat("%s 1.11 startad på %s | %s | signaler %s | EMA %d/%d BB %d/%.1f ATR %d | risk %.2f %% | daglig gräns %.2f %% | magic %I64d",
                EA_NAME, _Symbol, g_isCrypto ? "KRYPTO" : "GULD/ÖVRIGT", TfText(InpEntryTF),
                InpFastEma, InpTrendEma, InpBandsPeriod, InpBandsDeviation, InpAtrPeriod,
                g_riskPercent, g_dailyMaxLossPct, InpMagicNumber);

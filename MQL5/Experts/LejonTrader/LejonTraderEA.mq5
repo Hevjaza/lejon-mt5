@@ -39,7 +39,7 @@
 //+------------------------------------------------------------------+
 #property copyright   "Lejon / Hevar (Hevjaza)"
 #property link        "https://github.com/Hevjaza/lejon-mt5"
-#property version     "1.20"
+#property version     "1.21"
 #property description "LejonTrader: trend + pullback + ATR. Ingen vinstgaranti. Testa på demokonto först."
 
 #include <Trade\Trade.mqh>
@@ -68,6 +68,9 @@ input bool   InpAllowShorts        = true;   // Tillåt sälj
 //--- ===================== RISK =====================
 input group "=== Risk och affärshantering ==="
 input double InpRiskPercent        = 0.5;    // Risk per affär (% av kontot)
+input bool   InpUseRiskLots        = false;  // Lot från risk-% (av = fast lot nedan; rekommenderas AV)
+input double InpFixedLots          = 0.01;   // Fast lotstorlek (standard 0,01)
+input double InpMaxLots            = 0.02;   // Max lot (normalt 0,02). Spärr: aldrig över 0,03 oavsett inställning
 input double InpDailyMaxLossPct    = 2.0;    // Daglig förlustgräns (% av morgonens kapital)
 input int    InpMaxSpreadPoints    = 45;     // Max spread i punkter (0 = av)
 input int    InpMaxTradesPerDay    = 8;      // Max nya affärer per dag (0 = obegränsat)
@@ -1168,6 +1171,25 @@ bool CanOpenNewTrade(string &reason)
 }
 
 //+------------------------------------------------------------------+
+//| Lotspärr: standard 0,01, max 0,02, HÅRT TAK 0,03 (kan inte ändras)|
+//+------------------------------------------------------------------+
+#define LEJON_HARD_MAX_LOTS 0.03
+double LejonCapLots(double lots, const double minLot, const double stepLot)
+{
+   if(stepLot <= 0.0 || lots <= 0.0)
+      return 0.0;
+   if(minLot > LEJON_HARD_MAX_LOTS + 1.0e-9)
+      return 0.0;                                   // symbolens minsta lot är över taket => ingen affär
+   double cap = MathMin(MathMax(InpMaxLots, 0.0), LEJON_HARD_MAX_LOTS);
+   if(lots > cap)
+      lots = cap;
+   lots = MathFloor(lots / stepLot + 1.0e-9) * stepLot;   // avrunda NEDÅT till lotsteget
+   if(lots > LEJON_HARD_MAX_LOTS + 1.0e-9 || lots < minLot - 1.0e-12)
+      return 0.0;
+   return lots;
+}
+
+//+------------------------------------------------------------------+
 //| Lotstorlek från risk i pengar och faktiskt SL-avstånd             |
 //+------------------------------------------------------------------+
 double CalcLots(const ENUM_ORDER_TYPE type, const double entry, const double sl)
@@ -1201,7 +1223,7 @@ double CalcLots(const ENUM_ORDER_TYPE type, const double entry, const double sl)
    if(lossPerLot <= 0.0)
       return 0.0;
 
-   double lots    = riskMoney / lossPerLot;
+   double lots    = (InpUseRiskLots ? riskMoney / lossPerLot : InpFixedLots);
    double minLot  = m_symbol.LotsMin();
    double maxLot  = m_symbol.LotsMax();
    double stepLot = m_symbol.LotsStep();
@@ -1219,6 +1241,12 @@ double CalcLots(const ENUM_ORDER_TYPE type, const double entry, const double sl)
    lots = MathFloor(lots / stepLot + 1.0e-12) * stepLot;
    if(lots > maxLot)
       lots = maxLot;
+   lots = LejonCapLots(lots, minLot, stepLot);   // spärr 0,01/0,02/0,03
+   if(lots <= 0.0)
+   {
+      PrintFormat("%s: hoppar över – lotspärren (max %.2f, tak 0,03) eller minsta lot %.2f", EA_NAME, MathMin(InpMaxLots, LEJON_HARD_MAX_LOTS), minLot);
+      return 0.0;
+   }
 
    // Hoppa över om minsta lot skulle ge mer risk än den tillåtna.
    if(lots < minLot - 1.0e-12)
@@ -1238,7 +1266,8 @@ double CalcLots(const ENUM_ORDER_TYPE type, const double entry, const double sl)
       }
    }
 
-   return NormalizeDouble(lots, VolumeDigits(stepLot));
+   const double outLots = NormalizeDouble(lots, VolumeDigits(stepLot));
+   return (outLots > LEJON_HARD_MAX_LOTS + 1.0e-9 ? 0.0 : outLots);   // sista spärr
 }
 
 //+------------------------------------------------------------------+

@@ -31,8 +31,8 @@
 //+------------------------------------------------------------------+
 #property copyright   "Lejon / Hevar (Hevjaza)"
 #property link        "https://github.com/Hevjaza/lejon-mt5"
-#property version     "1.00"
-#property description "LejonMulti 1.00: en robot, en graf, en hel korg av symboler (M15 trend + utbrott). SL på varje affär, 0,25 % risk, daglig förlustgräns. Ingen vinstgaranti. Testa på demokonto först."
+#property version     "1.01"
+#property description "LejonMulti 1.01: en robot, en graf, en hel korg av symboler (M15 trend + utbrott). SL på varje affär, 0,25 % risk, daglig förlustgräns. Ingen vinstgaranti. Testa på demokonto först."
 
 #include <Trade\Trade.mqh>
 #include <Trade\PositionInfo.mqh>
@@ -47,6 +47,9 @@ input bool   InpDemoOnly           = true;   // Handla bara på demokonto (rekom
 input int    InpSlippagePoints     = 50;     // Max avvikelse i punkter vid order
 input bool   InpAllowLongs         = true;   // Tillåt köp
 input bool   InpAllowShorts        = true;   // Tillåt sälj
+input bool   InpSingleInstance     = true;   // Dubbelskydd: bara EN Lejon Multi per magiskt nummer i terminalen (fler grafer stängs av)
+input bool   InpBlockOtherLejon    = true;   // Dubbelskydd: ingen ny affär om en annan Lejon-robot redan har en affär på symbolen
+input int    InpMinSecBetweenOpens = 60;     // Dubbelskydd: minst så många sekunder mellan två öppningar på samma symbol (alla Lejon-robotar)
 
 //--- ===================== SYNS PÅ IPHONE OCH GRAF =====================
 input group "=== Notiser, panel och pilar ==="
@@ -58,6 +61,9 @@ input int    InpPanelFontSize      = 9;      // Textstorlek i panelen
 //--- ===================== RISK =====================
 input group "=== Risk och affärshantering ==="
 input double InpRiskPercent        = 0.25;   // Risk per affär (% av kontot)
+input bool   InpUseRiskLots        = false;  // Lot från risk-% (av = fast lot nedan; rekommenderas AV)
+input double InpFixedLots          = 0.01;   // Fast lotstorlek (standard 0,01)
+input double InpMaxLots            = 0.02;   // Max lot (normalt 0,02). Spärr: aldrig över 0,03 oavsett inställning
 input double InpDailyMaxLossPct    = 3.0;    // Daglig förlustgräns (% av morgonens kapital) – stoppar all handel
 input bool   InpCloseOnDailyLimit  = true;   // Stäng robotens affärer när dagsgränsen nås
 input int    InpMaxOpenTotal       = 6;      // Max öppna affärer totalt (1 per symbol)
@@ -385,6 +391,138 @@ void DrawTradeMark(const string sym, const string key, const ENUM_OBJECT arrowTy
 bool IsOurs()
 {
    return (m_position.Magic() == InpMagicNumber);
+}
+
+//+------------------------------------------------------------------+
+//| Dubbelskydd (1.01): ett exemplar per magic + lås per symbol       |
+//+------------------------------------------------------------------+
+double g_token      = 0.0;
+bool   g_ownLock    = false;
+bool   g_dupBlocked = false;
+string LockName() { return "LejonMulti_lock_" + IntegerToString(InpMagicNumber); }
+string HbName()   { return "LejonMulti_hb_"   + IntegerToString(InpMagicNumber); }
+
+double MakeToken()
+{
+   MathSrand((int)(GetTickCount() ^ (uint)(ChartID() & 0x7FFFFFFF)));
+   return 1.0 + (double)(GetMicrosecondCount() % 1000000) * 1000000.0 + (double)MathRand() * 30.0 + (double)(MathRand() % 30);
+}
+
+bool AcquireInstanceLock()
+{
+   if(g_token <= 0.0)
+      g_token = MakeToken();
+   const string lk = LockName();
+   const string hb = HbName();
+   if(!GlobalVariableCheck(lk))
+      GlobalVariableTemp(lk);                 // försvinner när terminalen stängs
+   if(GlobalVariableSetOnCondition(lk, g_token, 0.0))
+      g_ownLock = true;
+   else
+   {
+      // Lås finns. Ta över bara om ägaren inte har levt på 30 sekunder (t.ex. krasch).
+      const double last = (GlobalVariableCheck(hb) ? GlobalVariableGet(hb) : 0.0);
+      if((double)TimeLocal() - last > 30.0)
+      {
+         const double cur = GlobalVariableGet(lk);
+         g_ownLock = GlobalVariableSetOnCondition(lk, g_token, cur);
+      }
+   }
+   if(g_ownLock)
+      GlobalVariableSet(hb, (double)TimeLocal());
+   return g_ownLock;
+}
+
+void RefreshInstanceLock()
+{
+   if(!g_ownLock)
+      return;
+   if(GlobalVariableGet(LockName()) != g_token)
+   {
+      g_ownLock    = false;
+      g_dupBlocked = true;
+      Notify(EA_NAME + ": en annan Lejon Multi med samma magiska nummer tog över. Den här slutar handla – ta bort den från grafen.");
+      return;
+   }
+   GlobalVariableSet(HbName(), (double)TimeLocal());
+}
+
+void ReleaseInstanceLock()
+{
+   if(g_ownLock)
+      GlobalVariableSetOnCondition(LockName(), 0.0, g_token);
+   g_ownLock = false;
+}
+
+bool IsLejonMagic(const long m)
+{
+   const long fam = m / 100;
+   return (fam == 2601 || fam == 2701 || fam == 2801);
+}
+
+// Har en ANNAN Lejon-robot (annat magiskt nummer) en affär på symbolen?
+bool OtherLejonPositionOn(const string sym)
+{
+   for(int i = PositionsTotal() - 1; i >= 0; i--)
+   {
+      if(!m_position.SelectByIndex(i))
+         continue;
+      if(m_position.Symbol() != sym)
+         continue;
+      const long mg = m_position.Magic();
+      if(mg != InpMagicNumber && IsLejonMagic(mg))
+         return true;
+   }
+   return false;
+}
+
+// Lås per symbol som delas av alla Lejon-robotar i terminalen (hindrar två order samma sekund)
+bool LockSymbol(const string sym)
+{
+   if(g_isTester)
+      return true;
+   const string lk = "Lejon_sym_" + sym;
+   const string ts = "Lejon_symt_" + sym;
+   if(!GlobalVariableCheck(lk))
+      GlobalVariableTemp(lk);
+   if(GlobalVariableSetOnCondition(lk, g_token, 0.0))
+   {
+      GlobalVariableSet(ts, (double)TimeLocal());
+      return true;
+   }
+   const double since = (GlobalVariableCheck(ts) ? GlobalVariableGet(ts) : 0.0);
+   if((double)TimeLocal() - since > 15.0)     // hängande lås
+   {
+      if(GlobalVariableSetOnCondition(lk, g_token, GlobalVariableGet(lk)))
+      {
+         GlobalVariableSet(ts, (double)TimeLocal());
+         return true;
+      }
+   }
+   return false;
+}
+
+void UnlockSymbol(const string sym)
+{
+   if(g_isTester)
+      return;
+   GlobalVariableSetOnCondition("Lejon_sym_" + sym, 0.0, g_token);
+}
+
+bool OpenedRecently(const string sym)
+{
+   if(g_isTester || InpMinSecBetweenOpens <= 0)
+      return false;
+   const string nm = "Lejon_last_" + sym;
+   if(!GlobalVariableCheck(nm))
+      return false;
+   return ((double)TimeLocal() - GlobalVariableGet(nm) < (double)InpMinSecBetweenOpens);
+}
+
+void MarkOpened(const string sym)
+{
+   if(!g_isTester)
+      GlobalVariableSet("Lejon_last_" + sym, (double)TimeLocal());
 }
 
 int CountOurPositions()
@@ -950,6 +1088,11 @@ bool SymbolGateOK(const int i, const int dir, const double atr, string &reason)
       reason = "har redan en affär";
       return false;
    }
+   if(InpBlockOtherLejon && OtherLejonPositionOn(sym))
+   {
+      reason = "en annan Lejon-robot har redan en affär här";
+      return false;
+   }
    if(!g_isHedging && AnyPositionOn(sym))
    {
       reason = "nettokonto: annan affär på symbolen";
@@ -968,6 +1111,25 @@ bool SymbolGateOK(const int i, const int dir, const double atr, string &reason)
    }
    reason = "";
    return true;
+}
+
+//+------------------------------------------------------------------+
+//| Lotspärr: standard 0,01, max 0,02, HÅRT TAK 0,03 (kan inte ändras)|
+//+------------------------------------------------------------------+
+#define LEJON_HARD_MAX_LOTS 0.03
+double LejonCapLots(double lots, const double minLot, const double stepLot)
+{
+   if(stepLot <= 0.0 || lots <= 0.0)
+      return 0.0;
+   if(minLot > LEJON_HARD_MAX_LOTS + 1.0e-9)
+      return 0.0;                                   // symbolens minsta lot är över taket => ingen affär
+   double cap = MathMin(MathMax(InpMaxLots, 0.0), LEJON_HARD_MAX_LOTS);
+   if(lots > cap)
+      lots = cap;
+   lots = MathFloor(lots / stepLot + 1.0e-9) * stepLot;   // avrunda NEDÅT till lotsteget
+   if(lots > LEJON_HARD_MAX_LOTS + 1.0e-9 || lots < minLot - 1.0e-12)
+      return 0.0;
+   return lots;
 }
 
 //+------------------------------------------------------------------+
@@ -1006,7 +1168,7 @@ double CalcLots(const int i, const ENUM_ORDER_TYPE type, const double entry, con
    if(lossPerLot <= 0.0)
       return 0.0;
 
-   double lots    = riskMoney / lossPerLot;
+   double lots    = (InpUseRiskLots ? riskMoney / lossPerLot : InpFixedLots);
    const double minLot  = SymbolInfoDouble(sym, SYMBOL_VOLUME_MIN);
    const double maxLot  = SymbolInfoDouble(sym, SYMBOL_VOLUME_MAX);
    double       stepLot = SymbolInfoDouble(sym, SYMBOL_VOLUME_STEP);
@@ -1018,6 +1180,12 @@ double CalcLots(const int i, const ENUM_ORDER_TYPE type, const double entry, con
    lots = MathFloor(lots / stepLot + 1.0e-9) * stepLot;
    if(maxLot > 0.0 && lots > maxLot)
       lots = maxLot;
+   lots = LejonCapLots(lots, minLot, stepLot);   // spärr 0,01/0,02/0,03
+   if(lots <= 0.0)
+   {
+      PrintFormat("%s: hoppar över – lotspärren (max %.2f, tak 0,03) eller minsta lot %.2f", EA_NAME, MathMin(InpMaxLots, LEJON_HARD_MAX_LOTS), minLot);
+      return 0.0;
+   }
    if(lots < minLot - 1.0e-12)
    {
       why = "minsta lot riskerar mer än " + SvNum(g_riskPercent, 2) + " %";
@@ -1033,7 +1201,8 @@ double CalcLots(const int i, const ENUM_ORDER_TYPE type, const double entry, con
          return 0.0;
       }
    }
-   return NormalizeDouble(lots, VolumeDigits(stepLot));
+   const double outLots = NormalizeDouble(lots, VolumeDigits(stepLot));
+   return (outLots > LEJON_HARD_MAX_LOTS + 1.0e-9 ? 0.0 : outLots);   // sista spärr
 }
 
 //+------------------------------------------------------------------+
@@ -1079,6 +1248,26 @@ bool TryOpen(const int i, const int dir, const double atr)
       return true;
    }
 
+   // Dubbelskydd precis före ordern: lås symbolen och kontrollera igen
+   if(g_dupBlocked)
+   {
+      g_s[i].info = "avstängd: dubbel robot";
+      return true;
+   }
+   if(!LockSymbol(sym))
+   {
+      g_s[i].info = "väntar: annan robot lägger order på " + sym;
+      return false;
+   }
+   double chkLots = 0.0, chkPl = 0.0;
+   if(OurPositionOn(sym, chkLots, chkPl) != 0 || (InpBlockOtherLejon && OtherLejonPositionOn(sym)) || OpenedRecently(sym))
+   {
+      UnlockSymbol(sym);
+      g_s[i].info = "hoppar över: dubbelskydd (affär finns redan eller nyss öppnad)";
+      PrintFormat("%s: %s dubbelskydd stoppade en extra order", EA_NAME, sym);
+      return true;
+   }
+
    const string comment = ORDER_TAG + (dir > 0 ? " utbrott upp" : " utbrott ned");
    m_trade.SetTypeFillingBySymbol(sym);
    bool sent = false;
@@ -1086,6 +1275,9 @@ bool TryOpen(const int i, const int dir, const double atr)
       sent = m_trade.Buy(lots, sym, 0.0, sl, tp, comment);
    else
       sent = m_trade.Sell(lots, sym, 0.0, sl, tp, comment);
+   if(sent)
+      MarkOpened(sym);
+   UnlockSymbol(sym);
 
    const uint rc = m_trade.ResultRetcode();
    if(!sent || (rc != TRADE_RETCODE_DONE && rc != TRADE_RETCODE_PLACED && rc != TRADE_RETCODE_DONE_PARTIAL))
@@ -1517,6 +1709,14 @@ int OnInit()
       Print(EA_NAME, ": 2601xx tillhör LejonTrader och 2701xx LejonScalper. Använd 2801xx för LejonMulti.");
       return(INIT_PARAMETERS_INCORRECT);
    }
+   if(!g_isTester && InpSingleInstance && !AcquireInstanceLock())
+   {
+      const string dm = EA_NAME + ": Lejon Multi med magic " + IntegerToString(InpMagicNumber)
+                        + " körs redan på en annan graf. Den ska bara ligga på EN graf – den här startas inte.";
+      Print(dm);
+      Alert(dm);
+      return(INIT_FAILED);
+   }
    if(InpSlAtrMult <= 0.0 || InpTpAtrMult <= 0.0)
    {
       Print(EA_NAME, ": SL- och TP-multipel måste vara större än 0.");
@@ -1598,7 +1798,7 @@ int OnInit()
 
    Notify("Lejon Multi startad: " + IntegerToString(g_okCount) + " av " + IntegerToString(g_n)
           + " symboler, risk " + SvNum(g_riskPercent, 2) + " % per affär, dagsgräns " + SvNum(g_dailyMaxLossPct, 1) + " %.");
-   PrintFormat("%s 1.00 startad | %d av %d symboler | %s | EMA %d/%d Donchian %d ATR %d | SL %.1f×ATR TP %.1f×ATR | risk %.2f %% | dagsgräns %.2f %% | max öppna %d | magic %I64d",
+   PrintFormat("%s 1.01 startad | %d av %d symboler | %s | EMA %d/%d Donchian %d ATR %d | SL %.1f×ATR TP %.1f×ATR | risk %.2f %% | dagsgräns %.2f %% | max öppna %d | magic %I64d",
                EA_NAME, g_okCount, g_n, TfText(InpSignalTF), InpFastEma, InpSlowEma, InpDonchianBars, InpAtrPeriod,
                InpSlAtrMult, InpTpAtrMult, g_riskPercent, g_dailyMaxLossPct, g_maxOpenTotal, InpMagicNumber);
    UpdatePanel(true);
@@ -1611,6 +1811,7 @@ int OnInit()
 void OnDeinit(const int reason)
 {
    EventKillTimer();
+   ReleaseInstanceLock();
    for(int i = 0; i < g_n; i++)
    {
       if(g_s[i].hFast != INVALID_HANDLE) IndicatorRelease(g_s[i].hFast);
@@ -1630,6 +1831,7 @@ void OnDeinit(const int reason)
 //+------------------------------------------------------------------+
 void RunAll()
 {
+   RefreshInstanceLock();
    UpdateDayState();
    MaybeRefreshStats();
    DailyLossLimitReached();
