@@ -1,0 +1,18 @@
+{
+  "updated_utc": "2026-12-19T20:40:56Z",
+  "asset": "crypto",
+  "bias": "neutral",
+  "light": "yellow",
+  "score": -0.04,
+  "confidence": 0.02,
+  "headlines_used": 80,
+  "top_headlines": [
+    "UXLINK Hacker Loses $7.43 Million on Ether Bet Using Stolen Assets",
+    "Crypto Stocks Cap Brutal Year of Hacks, AI Fears and Politics",
+    "Ethereum Soars 9% While XRP Climbs 5%. Could Renewed ETF Demand Help Ethereum Keep Outperforming XRP?",
+    "XRP price at risk as ETF outflows surge and XRP Ledger activity deteriorates",
+    "Citi crypto forecast 2027: Bitcoin, Ethereum and ETF inflow outlook"
+  ],
+  "reason_sv": "Nyheterna är blandade, ingen tydlig riktning.",
+  "version": "2.0"
+}
