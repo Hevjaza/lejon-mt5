@@ -1,0 +1,18 @@
+{
+  "updated_utc": "2027-01-02T12:58:47Z",
+  "asset": "crypto",
+  "bias": "neutral",
+  "light": "yellow",
+  "score": -0.16,
+  "confidence": 0.1,
+  "headlines_used": 80,
+  "top_headlines": [
+    "December crypto hack losses fall 25% to $206M, PeckShield says",
+    "Bitcoin drops below $47,000 as US and Israel launch new strikes on Iran",
+    "Bitcoin falls 4.3% in a week, but is the 2022 bottom repeating?",
+    "Ethereum price prediction: Bearish signals point to further downside risks",
+    "CRYPTO MARKETS | Bitcoin Falls Below $47,000 as U.S. and Israel Strike Iran Again"
+  ],
+  "reason_sv": "Nyheterna är blandade, ingen tydlig riktning.",
+  "version": "2.0"
+}

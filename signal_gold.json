@@ -1,0 +1,18 @@
+{
+  "updated_utc": "2027-01-02T12:58:47Z",
+  "asset": "gold",
+  "bias": "neutral",
+  "light": "yellow",
+  "score": 0.15,
+  "confidence": 0.09,
+  "headlines_used": 80,
+  "top_headlines": [
+    "Gold, silver prices today, January 2: Gold at Rs 1.24 lakh, silver at Rs 1.50 lakh; check rise or fall in Mumbai, Delhi, Bengaluru amid US-Iran war",
+    "Gold Faces Renewed Pressure as U.S.-Iran Conflict melts bullion",
+    "Gold Falls 1.4% As US Treasury Yields And Fed Rate Bets Rise",
+    "Pune Gold Rate Today: 24K Gold Rises by ₹600 to ₹1,26,440; Silver at ₹1.60 Lakh per Kg",
+    "Prices of flour, sugar, fuel rise in Kabul, gold declines"
+  ],
+  "reason_sv": "Nyheterna är blandade, ingen tydlig riktning.",
+  "version": "2.0"
+}
